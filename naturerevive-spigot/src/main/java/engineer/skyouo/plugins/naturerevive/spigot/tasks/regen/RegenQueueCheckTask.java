@@ -7,6 +7,7 @@ import engineer.skyouo.plugins.naturerevive.spigot.structs.BukkitPositionInfo;
 import engineer.skyouo.plugins.naturerevive.spigot.tasks.Task;
 import engineer.skyouo.plugins.naturerevive.spigot.util.ScheduleUtil;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import static engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin.*;
@@ -36,6 +37,11 @@ public class RegenQueueCheckTask implements Task {
 
     private static void checkNearbyChunks() {
         for (Player player : Bukkit.getServer().getOnlinePlayers()) {
+            Location location = player.getLocation();
+            String worldName = location.getWorld().getName();
+            int playerChunkX = location.getBlockX() >> 4;
+            int playerChunkZ = location.getBlockZ() >> 4;
+
             for (int x = -1; x < readonlyConfig.chunkRegenerateRadiusOnAverageApplied; x++)
                 for (int z = -1; z < readonlyConfig.chunkRegenerateRadiusOnAverageApplied; z++) {
                     if (x == z && x == 0)
@@ -43,9 +49,9 @@ public class RegenQueueCheckTask implements Task {
 
                     try {
                         BukkitPositionInfo positionInfo = databaseConfig.get(
-                                new BukkitPositionInfo(player.getWorld().getName(),
-                                        player.getLocation().getChunk().getX() + x,
-                                        player.getLocation().getChunk().getZ() + z, 0));
+                                new BukkitPositionInfo(worldName,
+                                        playerChunkX + x,
+                                        playerChunkZ + z, 0));
 
                         if (positionInfo == null)
                             continue;
