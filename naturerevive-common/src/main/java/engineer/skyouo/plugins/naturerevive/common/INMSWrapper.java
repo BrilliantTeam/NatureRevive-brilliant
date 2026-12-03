@@ -49,4 +49,12 @@ public interface INMSWrapper {
     default void applyRegeneratedChunk(World world, int chunkX, int chunkZ, Object prepared, boolean regenerateEntities) {
         applyRegeneratedChunk(world, chunkX, chunkZ, prepared);
     }
+
+    default void applyRegeneratedChunk(World world, int chunkX, int chunkZ, Object prepared, boolean regenerateEntities, boolean updateStructures) {
+        applyRegeneratedChunk(world, chunkX, chunkZ, prepared, regenerateEntities);
+    }
+
+    default IFeatureScanner createFeatureScanner(World world, List<String> biomePatterns, List<String> structurePatterns) {
+        return null;
+    }
 }

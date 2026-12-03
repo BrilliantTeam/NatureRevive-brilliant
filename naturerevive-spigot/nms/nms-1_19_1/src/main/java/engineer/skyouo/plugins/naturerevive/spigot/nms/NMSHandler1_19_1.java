@@ -1,6 +1,7 @@
 package engineer.skyouo.plugins.naturerevive.spigot.nms;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import engineer.skyouo.plugins.naturerevive.common.IFeatureScanner;
 import engineer.skyouo.plugins.naturerevive.common.INMSWrapper;
 import engineer.skyouo.plugins.naturerevive.common.IPosCalculate;
 import engineer.skyouo.plugins.naturerevive.common.VersionUtil;
@@ -95,5 +96,10 @@ public class NMSHandler1_19_1 implements INMSWrapper {
     @Override
     public Material[] getOreBlocks() {
         return oreBlocks;
+    }
+
+    @Override
+    public IFeatureScanner createFeatureScanner(World world, List<String> biomePatterns, List<String> structurePatterns) {
+        return new FeatureScanner1_19_1(((CraftWorld) world).getHandle(), biomePatterns, structurePatterns);
     }
 }

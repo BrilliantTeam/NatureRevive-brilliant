@@ -1,6 +1,7 @@
 package engineer.skyouo.plugins.naturerevive.spigot.nms;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import engineer.skyouo.plugins.naturerevive.common.IFeatureScanner;
 import engineer.skyouo.plugins.naturerevive.common.INMSWrapper;
 import engineer.skyouo.plugins.naturerevive.common.IPosCalculate;
 import net.minecraft.core.BlockPos;
@@ -26,6 +27,7 @@ import org.bukkit.entity.Player;
 
 import java.util.*;
 
+import java.util.List;
 public class NMSHandler1_17 implements INMSWrapper {
 
     @Override
@@ -90,5 +92,10 @@ public class NMSHandler1_17 implements INMSWrapper {
     @Override
     public Material[] getOreBlocks() {
         return oreBlocks;
+    }
+
+    @Override
+    public IFeatureScanner createFeatureScanner(World world, List<String> biomePatterns, List<String> structurePatterns) {
+        return new FeatureScanner1_17(((CraftWorld) world).getHandle(), biomePatterns, structurePatterns);
     }
 }

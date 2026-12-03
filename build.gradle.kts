@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "engineer.skyouo.plugins.naturerevive"
-version = "2.4.0-beta.5"
+version = "2.4.0"
 
 repositories {
     mavenCentral()

@@ -1,6 +1,7 @@
 package engineer.skyouo.plugins.naturerevive.spigot.nms;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import engineer.skyouo.plugins.naturerevive.common.IFeatureScanner;
 import engineer.skyouo.plugins.naturerevive.common.INMSWrapper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.TagParser;
@@ -99,19 +100,29 @@ public class NMSHandler1_21_9 implements INMSWrapper {
 
     @Override
     public Object captureRegenerationContext(World world, int chunkX, int chunkZ) {
-        return InPlaceRegeneration1_21_9.capture(((CraftWorld) world).getHandle(), chunkX, chunkZ);
+        return InPlaceRegeneration1_21_9.capture(((CraftWorld) world).getHandle(), chunkX, chunkZ, chunkX, chunkZ);
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Object prepareRegeneratedChunk(World world, int chunkX, int chunkZ, Object context) {
-        return InPlaceRegeneration1_21_9.prepare(((CraftWorld) world).getHandle(), chunkX, chunkZ,
-                (Map<Long, InPlaceRegeneration1_21_9.Structures>) context);
+        return InPlaceRegeneration1_21_9.prepare(((CraftWorld) world).getHandle(), chunkX, chunkZ, chunkX, chunkZ, 0,
+                (Map<Long, InPlaceRegeneration1_21_9.Structures>) context).chunk(chunkX, chunkZ);
     }
 
     @Override
     public void applyRegeneratedChunk(World world, int chunkX, int chunkZ, Object prepared, boolean regenerateEntities) {
+        applyRegeneratedChunk(world, chunkX, chunkZ, prepared, regenerateEntities, false);
+    }
+
+    @Override
+    public void applyRegeneratedChunk(World world, int chunkX, int chunkZ, Object prepared, boolean regenerateEntities, boolean updateStructures) {
         InPlaceRegeneration1_21_9.apply(((CraftWorld) world).getHandle(), chunkX, chunkZ, (ProtoChunk) prepared,
-                (pos, nbt) -> loadTileEntity(world, pos.getX(), pos.getY(), pos.getZ(), nbt), regenerateEntities);
+                (pos, nbt) -> loadTileEntity(world, pos.getX(), pos.getY(), pos.getZ(), nbt), regenerateEntities, updateStructures);
+    }
+
+    @Override
+    public IFeatureScanner createFeatureScanner(World world, List<String> biomePatterns, List<String> structurePatterns) {
+        return new FeatureScanner1_21_9(((CraftWorld) world).getHandle(), biomePatterns, structurePatterns);
     }
 }

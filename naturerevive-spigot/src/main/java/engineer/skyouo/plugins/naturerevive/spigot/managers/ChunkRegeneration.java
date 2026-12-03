@@ -62,7 +62,8 @@ public class ChunkRegeneration {
     public static void completeRegen(String worldName, int chunkX, int chunkZ) {
         if (databaseConfig != null) {
             try {
-                databaseConfig.unset(new BukkitPositionInfo(worldName, chunkX, chunkZ, 0));
+                BukkitPositionInfo positionInfo = new BukkitPositionInfo(worldName, chunkX, chunkZ, 0);
+                if (databaseConfig.get(positionInfo) != null) databaseConfig.unset(positionInfo);
             } catch (Exception ignored) {
             }
         }
@@ -111,7 +112,7 @@ public class ChunkRegeneration {
         regenerateChunk(bukkitPositionInfo, engine, false);
     }
 
-    public static void regenerateChunk(BukkitPositionInfo bukkitPositionInfo, IEngineIntegration engine, boolean bypassClaimCheck) {
+    public static boolean regenerateChunk(BukkitPositionInfo bukkitPositionInfo, IEngineIntegration engine, boolean bypassClaimCheck) {
         Location location = bukkitPositionInfo.getLocation();
 
         List<NbtWithPos> nbtWithPos = new ArrayList<>();
@@ -120,7 +121,7 @@ public class ChunkRegeneration {
 
         if (world == null) {
             completeRegen(bukkitPositionInfo.getWorldName(), bukkitPositionInfo.getX(), bukkitPositionInfo.getZ());
-            return;
+            return false;
         }
 
         // Thanks to xuan
@@ -131,7 +132,7 @@ public class ChunkRegeneration {
 
         if (!isChunkGeneratedCached(generated, world, centerX, centerZ)) {
             completeRegen(world.getName(), centerX, centerZ);
-            return;
+            return false;
         }
 
         for (int x = -radius; x < (radius + 1); x++) {
@@ -160,7 +161,7 @@ public class ChunkRegeneration {
                             }
 
                             completeRegen(chunk.getWorld().getName(), chunk.getX(), chunk.getZ());
-                            return;
+                            return false;
                         }
                     }
                 }
@@ -195,7 +196,10 @@ public class ChunkRegeneration {
             NatureReviveComponentLogger.warning(Lang.get("console.chunk-regen-error",
                     chunk.getWorld().getName(), chunk.getX(), chunk.getZ()));
             ex.printStackTrace();
+            return false;
         }
+
+        return true;
     }
 
     private static void regenerateAfterWork(Chunk chunk, ChunkSnapshot oldChunkSnapshot, List<ILandPluginIntegration> integrations, List<NbtWithPos> nbtWithPos, boolean bypassClaimCheck) {

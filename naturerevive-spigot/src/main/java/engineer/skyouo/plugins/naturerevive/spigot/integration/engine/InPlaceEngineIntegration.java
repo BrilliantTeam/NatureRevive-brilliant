@@ -71,14 +71,8 @@ public class InPlaceEngineIntegration implements IEngineIntegration {
                     return;
                 }
 
-                ScheduleUtil.REGION.runTask(plugin, chunk, () -> {
-                    try {
-                        clearNearbyEntitiesThenApply(plugin, world, chunk, chunkX, chunkZ, prepared, postTask);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        ChunkRegeneration.releaseInFlightWithTickets(world, chunkX, chunkZ);
-                    }
-                });
+                ScheduleUtil.REGION.runTask(plugin, chunk, () -> applyPrepared(plugin, world, chunk, prepared, false, postTask,
+                        () -> ChunkRegeneration.releaseInFlightWithTickets(world, chunkX, chunkZ)));
             });
         });
     }
@@ -99,14 +93,24 @@ public class InPlaceEngineIntegration implements IEngineIntegration {
         return cleared;
     }
 
+    public static void applyPrepared(Plugin plugin, World world, Chunk chunk, Object prepared, boolean updateStructures,
+                                     Runnable postTask, Runnable onFailure) {
+        try {
+            clearNearbyEntitiesThenApply(plugin, world, chunk, chunk.getX(), chunk.getZ(), prepared, updateStructures, postTask, onFailure);
+        } catch (Exception e) {
+            e.printStackTrace();
+            onFailure.run();
+        }
+    }
+
     private static void clearNearbyEntitiesThenApply(Plugin plugin, World world, Chunk chunk, int chunkX, int chunkZ,
-                                                      Object prepared, Runnable postTask) {
+                                                      Object prepared, boolean updateStructures, Runnable postTask, Runnable onFailure) {
         boolean clearEntities = NatureRevivePlugin.readonlyConfig.inPlaceRegenerateEntities
                 && NatureRevivePlugin.readonlyConfig.inPlaceClearNearbyEntitiesBeforeRegeneration;
         boolean clearDroppedItems = NatureRevivePlugin.readonlyConfig.inPlaceRegenerateEntities
                 && NatureRevivePlugin.readonlyConfig.inPlaceClearNearbyDroppedItemsBeforeRegeneration;
         if (!clearEntities && !clearDroppedItems) {
-            applyPreparedChunk(world, chunk, chunkX, chunkZ, prepared, postTask, 0);
+            applyPreparedChunk(world, chunk, chunkX, chunkZ, prepared, updateStructures, postTask, onFailure, 0);
             return;
         }
 
@@ -122,15 +126,15 @@ public class InPlaceEngineIntegration implements IEngineIntegration {
                     }
                     if (remaining.decrementAndGet() == 0) {
                         ScheduleUtil.REGION.runTask(plugin, chunk, () -> applyPreparedChunk(world, chunk, chunkX, chunkZ,
-                                prepared, postTask, cleared.get()));
+                                prepared, updateStructures, postTask, onFailure, cleared.get()));
                     }
                 });
             }
         }
     }
 
-    private static void applyPreparedChunk(World world, Chunk chunk, int chunkX, int chunkZ, Object prepared,
-                                           Runnable postTask, int clearedNearbyEntities) {
+    private static void applyPreparedChunk(World world, Chunk chunk, int chunkX, int chunkZ, Object prepared, boolean updateStructures,
+                                           Runnable postTask, Runnable onFailure, int clearedNearbyEntities) {
         try {
             int clearedPersistentData = NatureRevivePlugin.readonlyConfig.inPlaceClearChunkPersistentData
                     ? clearChunkPersistentData(chunk) : 0;
@@ -139,16 +143,18 @@ public class InPlaceEngineIntegration implements IEngineIntegration {
                     ? clearChunkEntities(chunk) : 0;
             int entitiesBeforeApply = chunk.getEntities().length;
             NatureRevivePlugin.nmsWrapper.applyRegeneratedChunk(world, chunkX, chunkZ, prepared,
-                    NatureRevivePlugin.readonlyConfig.inPlaceRegenerateEntities);
+                    NatureRevivePlugin.readonlyConfig.inPlaceRegenerateEntities, updateStructures);
             NatureReviveComponentLogger.debug("In-place regenerated %s (%d, %d): cleared %d PDC keys, cleared %d entities, cleared %d nearby entities, entities %d -> %d.",
                     world.getName(), chunkX, chunkZ, clearedPersistentData, clearedEntities, clearedNearbyEntities,
                     entitiesBeforeApply, chunk.getEntities().length);
 
-            if (postTask != null) postTask.run();
         } catch (Exception e) {
             e.printStackTrace();
-            ChunkRegeneration.releaseInFlightWithTickets(world, chunkX, chunkZ);
+            onFailure.run();
+            return;
         }
+
+        if (postTask != null) postTask.run();
     }
 
     private static int clearNearbyChunkEntities(Chunk chunk, boolean clearEntities, boolean clearDroppedItems) {

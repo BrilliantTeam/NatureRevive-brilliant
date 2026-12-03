@@ -28,3 +28,5 @@ permissions:
     default: op
   naturerevive.navmigrate:
     default: op
+  naturerevive.regenfeatures:
+    default: op

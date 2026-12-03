@@ -60,6 +60,17 @@ tasks {
         enabled = false
     }
 
+    val selfCheck by registering(JavaExec::class) {
+        group = "verification"
+        mainClass.set("engineer.skyouo.plugins.naturerevive.spigot.managers.features.FeatureAreaSelfCheck")
+        classpath = sourceSets["test"].runtimeClasspath
+        jvmArgs("-ea")
+    }
+
+    check {
+        dependsOn(selfCheck)
+    }
+
     val copyReleaseJar by registering(Copy::class) {
         dependsOn(shadowJar)
         from(shadowJar.flatMap { it.archiveFile })

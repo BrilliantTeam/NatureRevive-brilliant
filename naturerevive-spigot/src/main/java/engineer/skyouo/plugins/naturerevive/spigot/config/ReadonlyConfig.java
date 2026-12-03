@@ -102,6 +102,28 @@ public class ReadonlyConfig {
 
     public List<String> ignoredBiomes;
 
+    public List<String> featureBiomes;
+
+    public List<String> featureStructures;
+
+    public List<String> featureWorlds;
+
+    public List<String> featureDimensions;
+
+    public int featureRadius;
+
+    public long featureMaxScanChunks;
+
+    public boolean featureSkipTrackedChunks;
+
+    public int featureSkipNearPlayersRadius;
+
+    public double featureMinTps;
+
+    public int featureThreads;
+
+    public int featureApplyBudgetMs;
+
     // MySQL info
 
     public String databaseName;
@@ -397,6 +419,69 @@ public class ReadonlyConfig {
                 "是否再生時也清理附近 3×3 範圍內的掉落物。",
                 "Whether to also clear dropped items in the surrounding 3x3 chunk area during regeneration.");
 
+        changed |= def(c, "feature-regeneration.biomes", List.of("minecraft:dappled_forest"),
+                "/nr regenfeatures 要補上的生態域。掃描時會找出「照目前版本的生成規則應該有這些生態域、存檔裡卻沒有」的區塊。",
+                "可填完整 ID（minecraft:dappled_forest）、萬用字元（minecraft:*_forest）或標籤（#minecraft:is_forest），留空代表不檢查生態域。",
+                "Biomes that /nr regenfeatures should add. The scan looks for chunks that the current world generator",
+                "would give one of these biomes but whose saved data does not have it.",
+                "Accepts full IDs (minecraft:dappled_forest), wildcards (minecraft:*_forest) or tags (#minecraft:is_forest).",
+                "Leave empty to skip the biome check.");
+
+        changed |= def(c, "feature-regeneration.structures", List.of("minecraft:abandoned_camp_*"),
+                "/nr regenfeatures 要補上的結構，格式同 biomes，留空代表不檢查結構。",
+                "生態域與結構合計最多 64 種，超過時請縮小範圍。",
+                "版本差異：標籤需 1.18.2 以上；1.17 ~ 1.18.1 無法預測要塞；1.21 以下改用 regeneration.engine 設定的引擎逐區塊再生，且不會更新區塊的結構紀錄，之後的掃描可能再次找出同一個結構。",
+                "Structures that /nr regenfeatures should add. Same format as biomes; leave empty to skip the structure check.",
+                "Biomes and structures together may resolve to at most 64 entries.",
+                "Version notes: tags need 1.18.2+; strongholds cannot be predicted on 1.17 - 1.18.1; below 1.21 chunks are",
+                "regenerated one by one with regeneration.engine and their structure records are not updated, so later scans",
+                "may find the same structure again.");
+
+        changed |= def(c, "feature-regeneration.worlds", List.of(),
+                "允許執行 /nr regenfeatures 的世界，留空代表全部世界；world-list 的黑白名單仍然有效。",
+                "Worlds allowed for /nr regenfeatures. Empty means every world; world-list.blacklist and whitelist still apply.");
+
+        changed |= def(c, "feature-regeneration.dimensions", Arrays.asList("normal", "nether", "the_end"),
+                "允許執行 /nr regenfeatures 的維度，可填 normal（主世界）、nether（地獄）、the_end（終界）。",
+                "Dimensions allowed for /nr regenfeatures: normal, nether and/or the_end.");
+
+        changed |= def(c, "feature-regeneration.radius", 0,
+                "掃描範圍：以世界邊界中心為準、往外幾格方塊（正方形），0 代表整個世界邊界。",
+                "可在指令中暫時覆寫，例如 /nr regenfeatures scan world 2000。",
+                "Scan range in blocks, measured as a square around the world border centre. 0 means the whole world border.",
+                "Can be overridden per scan, e.g. /nr regenfeatures scan world 2000.");
+
+        changed |= def(c, "feature-regeneration.max-scan-chunks", 16_000_000L,
+                "單次掃描允許的最大區塊數（範圍面積），超過時會拒絕掃描，請縮小世界邊界或 radius。",
+                "預設 16000000 約等於 64000 x 64000 格方塊。",
+                "The largest area (in chunks) a single scan may cover. Larger scans are refused;",
+                "shrink the world border or the radius. The default is roughly 64000 x 64000 blocks.");
+
+        changed |= def(c, "feature-regeneration.skip-tracked-chunks", true,
+                "略過目前已被 NatureRevive 記錄、正在等待一般重生的區塊（通常是玩家動過的地方）。",
+                "這些區塊之後走一般重生時也會長出新版地形，因此預設略過，避免提早抹掉玩家的變更。",
+                "Skip chunks that NatureRevive is already tracking for regular regeneration (usually places players changed).",
+                "They will receive the new terrain when they regenerate normally, so they are skipped by default.");
+
+        changed |= def(c, "feature-regeneration.skip-near-players-radius", 2,
+                "線上玩家周圍幾格區塊內不會再生，避免玩家被埋或掉進新地形；這些區塊下次掃描時會再被找出。設為 -1 可停用。",
+                "Chunks within this many chunks of an online player are skipped, so nobody gets buried by the new terrain.",
+                "Skipped chunks are found again by the next scan. Set to -1 to disable.");
+
+        changed |= def(c, "feature-regeneration.min-tps", 15.0,
+                "TPS 低於此數值時暫停再生，回升後自動繼續。",
+                "Pause while the TPS is below this value and resume automatically once it recovers.");
+
+        changed |= def(c, "feature-regeneration.threads", 0,
+                "掃描與生成使用的執行緒數，0 代表自動（CPU 核心數的四分之一，至少 1）。數值越大越快，但越吃 CPU。",
+                "Threads used for scanning and generating. 0 means automatic (a quarter of the CPU cores, at least 1).",
+                "Higher is faster but uses more CPU.");
+
+        changed |= def(c, "feature-regeneration.apply-budget-ms", 25,
+                "非 Folia 伺服器每個 tick 最多花幾毫秒把生成好的區塊寫回世界，數值越大越快，但越容易卡頓。",
+                "On non-Folia servers, the most milliseconds per tick spent writing generated chunks back into the world.",
+                "Higher is faster but more likely to cause lag spikes.");
+
         changed |= def(c, "coreprotect.logging", false,
                 "是否啟用 CoreProtect 的紀錄功能。",
                 "Whether to enable the CoreProtect logging integration.");
@@ -511,6 +596,18 @@ public class ReadonlyConfig {
         ignoredWorld = configuration.getStringList("world-list.blacklist");
         allowedWorld = configuration.getStringList("world-list.whitelist");
         ignoredBiomes = configuration.getStringList("biome-list.blacklist");
+
+        featureBiomes = configuration.getStringList("feature-regeneration.biomes");
+        featureStructures = configuration.getStringList("feature-regeneration.structures");
+        featureWorlds = configuration.getStringList("feature-regeneration.worlds");
+        featureDimensions = configuration.getStringList("feature-regeneration.dimensions");
+        featureRadius = Math.max(0, configuration.getInt("feature-regeneration.radius", 0));
+        featureMaxScanChunks = Math.max(1L, configuration.getLong("feature-regeneration.max-scan-chunks", 16_000_000L));
+        featureSkipTrackedChunks = configuration.getBoolean("feature-regeneration.skip-tracked-chunks", true);
+        featureSkipNearPlayersRadius = configuration.getInt("feature-regeneration.skip-near-players-radius", 2);
+        featureMinTps = configuration.getDouble("feature-regeneration.min-tps", 15.0);
+        featureThreads = Math.max(0, configuration.getInt("feature-regeneration.threads", 0));
+        featureApplyBudgetMs = Math.max(1, configuration.getInt("feature-regeneration.apply-budget-ms", 25));
 
         residenceStrictCheck = configuration.getBoolean("lands.residence-strict", false);
         griefPreventionStrictCheck = configuration.getBoolean("lands.griefprevention-strict", false);

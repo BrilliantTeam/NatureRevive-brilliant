@@ -79,7 +79,7 @@ final class InPlaceRegeneration1_21_4 {
         }
     }
 
-    private static final class Scratch {
+    static final class Scratch {
         private final ServerLevel level;
         private final Map<Long, Structures> captured;
         private final Map<Long, ProtoChunk> chunks = new HashMap<>();
@@ -152,22 +152,20 @@ final class InPlaceRegeneration1_21_4 {
      * than in its blocks, so they survive whatever players did to the terrain; an unloaded neighbour
      * simply means a structure starting there will not be replaced.
      */
-    static Map<Long, Structures> capture(ServerLevel level, int chunkX, int chunkZ) {
-        // A start can sit up to MAX_STRUCTURE_DISTANCE away, plus the rings we generate references for.
+    static Map<Long, Structures> capture(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
         int radius = ChunkStatus.MAX_STRUCTURE_DISTANCE + 2;
         Map<Long, Structures> captured = new HashMap<>();
 
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                LevelChunk live = level.getChunkIfLoaded(chunkX + dx, chunkZ + dz);
+        for (int x = minX - radius; x <= maxX + radius; x++) {
+            for (int z = minZ - radius; z <= maxZ + radius; z++) {
+                LevelChunk live = level.getChunkIfLoaded(x, z);
                 if (live == null) continue;
 
                 Map<Structure, StructureStart> starts = live.getAllStarts();
                 Map<Structure, LongSet> references = live.getAllReferences();
                 if (starts.isEmpty() && references.isEmpty()) continue;
 
-                captured.put(ChunkPos.asLong(chunkX + dx, chunkZ + dz),
-                        new Structures(new HashMap<>(starts), new HashMap<>(references)));
+                captured.put(ChunkPos.asLong(x, z), new Structures(new HashMap<>(starts), new HashMap<>(references)));
             }
         }
 
@@ -175,7 +173,7 @@ final class InPlaceRegeneration1_21_4 {
     }
 
     /** Off-thread. Vanilla runs these same calls on its worldgen executor. */
-    static ProtoChunk prepare(ServerLevel level, int chunkX, int chunkZ, Map<Long, Structures> captured) {
+    static Scratch prepare(ServerLevel level, int minX, int minZ, int maxX, int maxZ, int margin, Map<Long, Structures> captured) {
         ChunkPyramid pyramid = ChunkPyramid.GENERATION_PYRAMID;
         ChunkStep referencesStep = pyramid.getStepTo(ChunkStatus.STRUCTURE_REFERENCES);
         ChunkStep biomesStep = pyramid.getStepTo(ChunkStatus.BIOMES);
@@ -187,7 +185,7 @@ final class InPlaceRegeneration1_21_4 {
         // Walk the pyramid backwards. Do NOT use directDependencies().size() - 1: that is the
         // structure search radius (8) for every step, which over-generates and still fails at the
         // edges with "Requested chunk unavailable during world generation".
-        int carversRadius = halo(featuresStep, ChunkStatus.CARVERS);
+        int carversRadius = margin + halo(featuresStep, ChunkStatus.CARVERS);
         int surfaceRadius = carversRadius + halo(carversStep, ChunkStatus.SURFACE);
         int noiseRadius = surfaceRadius + halo(surfaceStep, ChunkStatus.NOISE);
         int biomesRadius = noiseRadius + halo(noiseStep, ChunkStatus.BIOMES);
@@ -198,10 +196,8 @@ final class InPlaceRegeneration1_21_4 {
         RandomState randomState = level.getChunkSource().randomState();
         Scratch scratch = new Scratch(level, captured);
 
-        for (int dx = -startsRadius; dx <= startsRadius; dx++) {
-            for (int dz = -startsRadius; dz <= startsRadius; dz++) {
-                int x = chunkX + dx;
-                int z = chunkZ + dz;
+        for (int x = minX - startsRadius; x <= maxX + startsRadius; x++) {
+            for (int z = minZ - startsRadius; z <= maxZ + startsRadius; z++) {
                 ProtoChunk chunk = scratch.chunk(x, z);
 
                 generator.createStructures(level.registryAccess(), level.getChunkSource().getGeneratorState(),
@@ -211,10 +207,8 @@ final class InPlaceRegeneration1_21_4 {
             }
         }
 
-        for (int dx = -referencesRadius; dx <= referencesRadius; dx++) {
-            for (int dz = -referencesRadius; dz <= referencesRadius; dz++) {
-                int x = chunkX + dx;
-                int z = chunkZ + dz;
+        for (int x = minX - referencesRadius; x <= maxX + referencesRadius; x++) {
+            for (int z = minZ - referencesRadius; z <= maxZ + referencesRadius; z++) {
                 ProtoChunk chunk = scratch.chunk(x, z);
                 WorldGenRegion region = scratch.region(referencesStep, x, z);
 
@@ -224,10 +218,8 @@ final class InPlaceRegeneration1_21_4 {
             }
         }
 
-        for (int dx = -biomesRadius; dx <= biomesRadius; dx++) {
-            for (int dz = -biomesRadius; dz <= biomesRadius; dz++) {
-                int x = chunkX + dx;
-                int z = chunkZ + dz;
+        for (int x = minX - biomesRadius; x <= maxX + biomesRadius; x++) {
+            for (int z = minZ - biomesRadius; z <= maxZ + biomesRadius; z++) {
                 ProtoChunk chunk = scratch.chunk(x, z);
                 WorldGenRegion region = scratch.region(biomesStep, x, z);
 
@@ -237,10 +229,8 @@ final class InPlaceRegeneration1_21_4 {
             }
         }
 
-        for (int dx = -noiseRadius; dx <= noiseRadius; dx++) {
-            for (int dz = -noiseRadius; dz <= noiseRadius; dz++) {
-                int x = chunkX + dx;
-                int z = chunkZ + dz;
+        for (int x = minX - noiseRadius; x <= maxX + noiseRadius; x++) {
+            for (int z = minZ - noiseRadius; z <= maxZ + noiseRadius; z++) {
                 ProtoChunk chunk = scratch.chunk(x, z);
                 WorldGenRegion region = scratch.region(noiseStep, x, z);
 
@@ -249,10 +239,8 @@ final class InPlaceRegeneration1_21_4 {
             }
         }
 
-        for (int dx = -surfaceRadius; dx <= surfaceRadius; dx++) {
-            for (int dz = -surfaceRadius; dz <= surfaceRadius; dz++) {
-                int x = chunkX + dx;
-                int z = chunkZ + dz;
+        for (int x = minX - surfaceRadius; x <= maxX + surfaceRadius; x++) {
+            for (int z = minZ - surfaceRadius; z <= maxZ + surfaceRadius; z++) {
                 ProtoChunk chunk = scratch.chunk(x, z);
                 WorldGenRegion region = scratch.region(surfaceStep, x, z);
 
@@ -261,10 +249,8 @@ final class InPlaceRegeneration1_21_4 {
             }
         }
 
-        for (int dx = -carversRadius; dx <= carversRadius; dx++) {
-            for (int dz = -carversRadius; dz <= carversRadius; dz++) {
-                int x = chunkX + dx;
-                int z = chunkZ + dz;
+        for (int x = minX - carversRadius; x <= maxX + carversRadius; x++) {
+            for (int z = minZ - carversRadius; z <= maxZ + carversRadius; z++) {
                 ProtoChunk chunk = scratch.chunk(x, z);
                 WorldGenRegion region = scratch.region(carversStep, x, z);
 
@@ -273,16 +259,20 @@ final class InPlaceRegeneration1_21_4 {
             }
         }
 
-        ProtoChunk center = scratch.chunk(chunkX, chunkZ);
-        WorldGenRegion region = scratch.region(featuresStep, chunkX, chunkZ);
+        for (int x = minX - margin; x <= maxX + margin; x++) {
+            for (int z = minZ - margin; z <= maxZ + margin; z++) {
+                WorldGenRegion region = scratch.region(featuresStep, x, z);
 
-        generator.applyBiomeDecoration(region, center, scratch.structures(region));
+                generator.applyBiomeDecoration(region, scratch.chunk(x, z), scratch.structures(region));
+            }
+        }
 
-        return center;
+        return scratch;
     }
 
     /** Chunk thread. {@code blockEntityLoader} is the handler's own loadTileEntity. */
-    static void apply(ServerLevel level, int chunkX, int chunkZ, ProtoChunk generated, BiConsumer<BlockPos, String> blockEntityLoader, boolean regenerateEntities) {
+    static void apply(ServerLevel level, int chunkX, int chunkZ, ProtoChunk generated, BiConsumer<BlockPos, String> blockEntityLoader,
+                      boolean regenerateEntities, boolean updateStructures) {
         LevelChunk live = level.getChunkIfLoaded(chunkX, chunkZ);
         if (live == null)
             throw new IllegalStateException("Chunk %d,%d unloaded before its regeneration could be applied.".formatted(chunkX, chunkZ));
@@ -311,6 +301,10 @@ final class InPlaceRegeneration1_21_4 {
 
         live.fillBiomesFromNoise((quartX, quartY, quartZ, sampler) -> generated.getNoiseBiome(quartX, quartY, quartZ),
                 level.getChunkSource().randomState().sampler());
+        if (updateStructures) {
+            live.setAllStarts(generated.getAllStarts());
+            live.setAllReferences(generated.getAllReferences());
+        }
         live.markUnsaved();
         level.getChunkSource().chunkMap.resendBiomesForChunks(List.of(live));
 

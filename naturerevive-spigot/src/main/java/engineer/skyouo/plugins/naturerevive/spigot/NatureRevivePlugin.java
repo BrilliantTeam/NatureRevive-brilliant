@@ -7,6 +7,7 @@ import engineer.skyouo.plugins.naturerevive.spigot.api.IAPIMain;
 import engineer.skyouo.plugins.naturerevive.spigot.api.IIntegrationManager;
 import engineer.skyouo.plugins.naturerevive.spigot.commands.NatureReviveMainCommand;
 import engineer.skyouo.plugins.naturerevive.spigot.commands.regen.ForceRegenAllCommand;
+import engineer.skyouo.plugins.naturerevive.spigot.commands.regen.RegenFeaturesCommand;
 import engineer.skyouo.plugins.naturerevive.spigot.commands.regen.TestRandomizeOreCommand;
 import engineer.skyouo.plugins.naturerevive.spigot.commands.regen.ToggleChunkRegenerationCommand;
 import engineer.skyouo.plugins.naturerevive.spigot.commands.utility.DebugCommand;
@@ -20,6 +21,7 @@ import engineer.skyouo.plugins.naturerevive.spigot.integration.IntegrationManage
 import engineer.skyouo.plugins.naturerevive.spigot.integration.IntegrationUtil;
 import engineer.skyouo.plugins.naturerevive.spigot.lang.Lang;
 import engineer.skyouo.plugins.naturerevive.spigot.managers.ExpiryIndex;
+import engineer.skyouo.plugins.naturerevive.spigot.managers.features.FeatureRegeneration;
 import engineer.skyouo.plugins.naturerevive.spigot.lang.LanguageManager;
 import engineer.skyouo.plugins.naturerevive.spigot.listeners.ChunkRelatedEventListener;
 import engineer.skyouo.plugins.naturerevive.spigot.listeners.ObfuscateLootListener;
@@ -164,6 +166,7 @@ public class NatureRevivePlugin extends JavaPlugin implements IAPIMain {
         commandHandler.addSubCommand(new ToggleChunkRegenerationCommand());
         commandHandler.addSubCommand(new DebugCommand());
         commandHandler.addSubCommand(new MigrateCommand());
+        commandHandler.addSubCommand(new RegenFeaturesCommand());
 
         getServer().getPluginManager().registerEvents(new ChunkRelatedEventListener(), this);
         getServer().getPluginManager().registerEvents(new ObfuscateLootListener(), this);
@@ -214,6 +217,8 @@ public class NatureRevivePlugin extends JavaPlugin implements IAPIMain {
 
     @Override
     public void onDisable() {
+        FeatureRegeneration.shutdown();
+
         if (taskManager != null) {
             taskManager.unregisterTasks();
         }
