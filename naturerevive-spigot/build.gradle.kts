@@ -24,6 +24,7 @@ repositories {
     maven("https://repo.glaremasters.me/repository/towny/")
     maven("https://maven.enginehub.org/repo/")
     maven("https://jitpack.io")
+    maven("https://repo.ssomar.com/releases")
     mavenCentral()
 }
 
@@ -43,6 +44,7 @@ dependencies {
     compileOnly(files("libs/ChunkClaimPlugin-0.7.0.jar"))
     compileOnly("com.palmergames.bukkit.towny:towny:0.103.2.0") { isTransitive = false }
     compileOnly("com.sk89q.worldguard:worldguard-core:7.0.13") { isTransitive = false }
+    compileOnly("com.ssomar:SCore:5.26.11.30") { isTransitive = false }
 
     implementation(project(":naturerevive-common"))
 

@@ -18,6 +18,7 @@ import engineer.skyouo.plugins.naturerevive.spigot.config.DatabaseConfig;
 import engineer.skyouo.plugins.naturerevive.spigot.config.ReadonlyConfig;
 import engineer.skyouo.plugins.naturerevive.spigot.constants.OreBlocksCompat;
 import engineer.skyouo.plugins.naturerevive.spigot.integration.IntegrationManager;
+import engineer.skyouo.plugins.naturerevive.spigot.integration.ExecutableBlocksIntegration;
 import engineer.skyouo.plugins.naturerevive.spigot.integration.IntegrationUtil;
 import engineer.skyouo.plugins.naturerevive.spigot.lang.Lang;
 import engineer.skyouo.plugins.naturerevive.spigot.managers.ExpiryIndex;
@@ -129,6 +130,9 @@ public class NatureRevivePlugin extends JavaPlugin implements IAPIMain {
         }
 
         IntegrationUtil.reloadCache();
+
+        if (ExecutableBlocksIntegration.load())
+            NatureReviveComponentLogger.info(Lang.get("console.integration-loaded", "ExecutableBlocks"));
 
         if (IntegrationUtil.getRegenEngine() == null) {
             NatureReviveComponentLogger.error(Lang.get("console.no-regen-engine"));

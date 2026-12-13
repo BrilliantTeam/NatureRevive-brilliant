@@ -4,6 +4,7 @@ import engineer.skyouo.plugins.naturerevive.spigot.NatureReviveComponentLogger;
 import engineer.skyouo.plugins.naturerevive.spigot.lang.Lang;
 import engineer.skyouo.plugins.naturerevive.spigot.constants.OreBlocksCompat;
 import engineer.skyouo.plugins.naturerevive.spigot.events.ChunkRegenEvent;
+import engineer.skyouo.plugins.naturerevive.spigot.integration.ExecutableBlocksIntegration;
 import engineer.skyouo.plugins.naturerevive.spigot.integration.IntegrationUtil;
 import engineer.skyouo.plugins.naturerevive.spigot.integration.engine.IEngineIntegration;
 import engineer.skyouo.plugins.naturerevive.spigot.integration.land.ILandPluginIntegration;
@@ -186,6 +187,14 @@ public class ChunkRegeneration {
             }
         }
 
+        for (BlockState blockState : chunk.getTileEntities()) {
+            if (blockState.getType() == Material.END_GATEWAY) {
+                nbtWithPos.add(new NbtWithPos(nmsWrapper.getNbtAsString(chunk.getWorld(), blockState), chunk.getWorld(), blockState.getX(), blockState.getY(), blockState.getZ()));
+            }
+        }
+
+        ExecutableBlocksIntegration.clear(chunk, loc -> !bypassClaimCheck && integrations.stream().anyMatch(i -> i.isInLand(loc)));
+
         try {
             engine.regenerateChunk(instance, chunk, () -> {
                 regenerateAfterWork(chunk, oldChunkSnapshot, integrations, nbtWithPos, bypassClaimCheck);
@@ -226,7 +235,7 @@ public class ChunkRegeneration {
 
                 ElytraRegeneration.isEndShip(integrations, chunk, nw);
 
-                StructureRegeneration.savingMovableStructure(chunk, old);
+                StructureRegeneration.savingMovableStructure(chunk, old, nbtWithPos);
 
                 if (!integrations.isEmpty() && !bypassClaimCheck)
                     landOldStateRevert(integrations, chunk, old, nbtWithPos);
@@ -237,7 +246,7 @@ public class ChunkRegeneration {
         } else {
             ElytraRegeneration.isEndShip(integrations, chunk, newChunkSnapshot);
 
-            StructureRegeneration.savingMovableStructure(chunk, oldChunkSnapshot);
+            StructureRegeneration.savingMovableStructure(chunk, oldChunkSnapshot, nbtWithPos);
 
             if (!integrations.isEmpty() && !bypassClaimCheck)
                 landOldStateRevert(integrations, chunk, oldChunkSnapshot, nbtWithPos);

@@ -3,6 +3,7 @@ package engineer.skyouo.plugins.naturerevive.spigot.managers.features;
 import engineer.skyouo.plugins.naturerevive.spigot.NatureReviveComponentLogger;
 import engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin;
 import engineer.skyouo.plugins.naturerevive.spigot.events.ElytraPlacementEvent;
+import engineer.skyouo.plugins.naturerevive.spigot.integration.ExecutableBlocksIntegration;
 import engineer.skyouo.plugins.naturerevive.spigot.integration.IntegrationUtil;
 import engineer.skyouo.plugins.naturerevive.spigot.integration.land.ILandPluginIntegration;
 import engineer.skyouo.plugins.naturerevive.spigot.managers.FaweImplRegeneration;
@@ -96,6 +97,7 @@ public class ElytraRegeneration {
                     return false;
                 } else {
                     ScheduleUtil.REGION.runTask(instance, chunk1, () -> {
+                        ExecutableBlocksIntegration.clear(chunk1, loc -> false);
                         if (NatureRevivePlugin.readonlyConfig.regenerationEngine.equalsIgnoreCase("fawe")) {
                             World world1 = chunk1.getWorld();
                             int cx1 = chunk1.getX();

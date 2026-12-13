@@ -13,7 +13,7 @@
 
 ## 🔴 Dependencies
 
-**CoreProtect (Optional), Residence (Optional), GriefPrevention (Optional), GriefDefender (Optional), Towny (Optional), WorldGuard (Optional), FastAsyncWorldEdit (Optional)**
+**CoreProtect (Optional), Residence (Optional), GriefPrevention (Optional), GriefDefender (Optional), Towny (Optional), WorldGuard (Optional), ExecutableBlocks (Optional), FastAsyncWorldEdit (Optional)**
 
 On 1.21+ the built-in `inplace` engine is used by default, so FastAsyncWorldEdit is no longer required. The `bukkit` engine is unsupported on 1.21+.
 
