@@ -37,6 +37,10 @@ public class Util {
             return (INMSWrapper) getClassAndInit(nmsWrapperPrefix + "NMSHandler26_3");
         }
 
+        if (versions[0] == 26 && versions[1] == 4) {
+            return (INMSWrapper) getClassAndInit(nmsWrapperPrefix + "NMSHandler26_4");
+        }
+
         switch (versions[1]) {
             case 17:
                 return (INMSWrapper) getClassAndInit(nmsWrapperPrefix + "NMSHandler1_17");
@@ -78,7 +82,7 @@ public class Util {
     private static Object getClassAndInit(String name) {
         try {
              return Class.forName(name).getConstructor().newInstance();
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             return null;
         }
     }

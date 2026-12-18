@@ -34,7 +34,7 @@ command:
     failure: "[NatureRevive] &c遷移失敗，請查看主控台並檢查您的設定檔。"
   regenfeatures:
     usage: "&f用法：/nr regenfeatures <scan [世界] [半徑]|confirm|cancel|status>"
-    unsupported: "&c此伺服器版本不支援 regenfeatures，支援的版本為 1.17 ~ 26.3。"
+    unsupported: "&c此伺服器版本不支援 regenfeatures，支援的版本為 1.17 ~ 26.4.1。"
     world-not-found: "&c找不到世界 %s。"
     world-not-allowed: "&c世界 %s 不允許執行 regenfeatures，請檢查 feature-regeneration 的 worlds、dimensions 與 world-list。"
     custom-generator: "&c世界 %s 使用其他插件的地形產生器，無法預測新版地形，已拒絕執行。"

@@ -7,7 +7,7 @@ public record FeatureArea(int minX, int minZ, int maxX, int maxZ) {
 
         int centerX = Math.floorDiv(border.minX + border.maxX, 2);
         int centerZ = Math.floorDiv(border.minZ + border.maxZ, 2);
-        int radius = Math.ceilDiv(radiusBlocks, 16);
+        int radius = -Math.floorDiv(-radiusBlocks, 16);
 
         return new FeatureArea(
                 Math.max(border.minX, centerX - radius),

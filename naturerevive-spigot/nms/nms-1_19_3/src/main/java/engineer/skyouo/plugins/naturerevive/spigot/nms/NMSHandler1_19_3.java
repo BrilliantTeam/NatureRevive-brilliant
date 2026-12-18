@@ -31,7 +31,7 @@ import java.util.Set;
 public class NMSHandler1_19_3 implements INMSWrapper {
     @Override
     public List<String> getCompatibleNMSVersion() {
-        return List.of("1.19.1", "1.19.2");
+        return List.of("1.19.3");
     }
 
     @Override

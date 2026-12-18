@@ -6,7 +6,7 @@ import org.bukkit.scheduler.BukkitTask;
 public class WrappedTask {
     private final Object task;
     public WrappedTask(Object wrappedTask) {
-        if (!(wrappedTask instanceof ScheduledTask) && !(wrappedTask instanceof BukkitTask))
+        if (!(wrappedTask instanceof BukkitTask) && !(wrappedTask instanceof ScheduledTask))
             throw new RuntimeException(String.format("Wrapped task should be ScheduledTask or BukkitTask, got %s",
                     wrappedTask == null ? null : wrappedTask.getClass()));
 
@@ -14,10 +14,9 @@ public class WrappedTask {
     }
 
     public void cancel() {
-        if (task instanceof ScheduledTask foliaTask)
-            foliaTask.cancel();
-
         if (task instanceof BukkitTask bukkitTask)
             bukkitTask.cancel();
+        else
+            ((ScheduledTask) task).cancel();
     }
 }

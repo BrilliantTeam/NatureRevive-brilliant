@@ -1,5 +1,5 @@
 # NatureRevive - brilliant | Resource Regeneration, Say Goodbye to the Resource World!
-## Game Version: 1.17 - 26.3    
+## Game Version: 1.17 - 26.4.1    
 - Chinese  Introduction: [https://forum.gamer.com.tw/C.php?bsn=18673&snA=205249](https://forum.gamer.com.tw/C.php?bsn=18673&snA=205249)    
 - Spigot: https://www.spigotmc.org/resources/naturerevive-brilliant.136155    
 - Hangar: https://hangar.papermc.io/RICE0707/NatureRevive-Brilliant    
@@ -15,14 +15,14 @@
 
 **CoreProtect (Optional), Residence (Optional), GriefPrevention (Optional), GriefDefender (Optional), Towny (Optional), WorldGuard (Optional), ExecutableBlocks (Optional), FastAsyncWorldEdit (Optional)**
 
-On 1.21+ the built-in `inplace` engine is used by default, so FastAsyncWorldEdit is no longer required. The `bukkit` engine is unsupported on 1.21+.
+On 1.21+ the built-in `inplace` engine is used by default, so FastAsyncWorldEdit is no longer required. The `bukkit` engine is unsupported on 1.17 and 1.21+, so 1.17 needs FastAsyncWorldEdit.
 
 ## 🖌 Commands
 
 ```
 /nr forceregenall - Forcefully regenerate all expired chunks
 
-/nr regenchunk [bukkit/fawe/inplace] - Forcefully regenerate the chunk you are currently in (bukkit is unavailable on 1.21+)
+/nr regenchunk [bukkit/fawe/inplace] - Forcefully regenerate the chunk you are currently in (bukkit is unavailable on 1.17 and 1.21+)
 
 /nr regenfeatures scan [world] [radius] - Find chunks that are missing the biomes or structures set in feature-regeneration
 
@@ -83,6 +83,6 @@ Safety checks:
 - Work pauses while the TPS is below `min-tps`. `threads` and `apply-budget-ms` limit the CPU and per-tick cost.
 - Every regenerated chunk is written to `plugins/NatureRevive/logs/regenfeatures-<world>-<time>.log`.
 
-Supported on 1.17 - 26.3. On 1.21+ chunks are generated in 16x16 tiles with the built-in engine, which also updates the chunk's structure records. Below 1.21 chunks are regenerated one by one with `regeneration.engine`, and structure records are not updated, so a later scan may find the same structure again. Strongholds cannot be predicted on 1.17 - 1.18.1.
+Supported on 1.17 - 26.4.1. On 1.21+ chunks are generated in 16x16 tiles with the built-in engine, which also updates the chunk's structure records. Below 1.21 chunks are regenerated one by one with `regeneration.engine`, and structure records are not updated, so a later scan may find the same structure again. Strongholds cannot be predicted on 1.17 - 1.18.1.
 
 **Back up the world before running `/nr regenfeatures confirm`.** Regenerated chunks lose everything players built in them.

@@ -35,7 +35,7 @@ command:
     failure: "[NatureRevive] &cFailed to migrate, please check the console and edit your config."
   regenfeatures:
     usage: "&fUsage: /nr regenfeatures <scan [world] [radius]|confirm|cancel|status>"
-    unsupported: "&cThis server version does not support regenfeatures. Supported versions are 1.17 - 26.3."
+    unsupported: "&cThis server version does not support regenfeatures. Supported versions are 1.17 - 26.4.1."
     world-not-found: "&cWorld %s was not found."
     world-not-allowed: "&cWorld %s is not allowed for regenfeatures. Check worlds and dimensions under feature-regeneration, and world-list."
     custom-generator: "&cWorld %s uses a terrain generator from another plugin, so the new terrain cannot be predicted. Refused."
