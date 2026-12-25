@@ -7,6 +7,7 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
 public interface INMSWrapper {
@@ -29,6 +30,14 @@ public interface INMSWrapper {
     int getWorldMinHeight(World world);
 
     Material[] getOreBlocks();
+
+    default boolean isChunkGenerated(World world, int chunkX, int chunkZ) {
+        return world.isChunkGenerated(chunkX, chunkZ);
+    }
+
+    default CompletableFuture<Boolean> isSavedAsFull(World world, int chunkX, int chunkZ) {
+        return CompletableFuture.completedFuture(false);
+    }
 
     default boolean supportsInPlaceRegeneration() {
         return false;

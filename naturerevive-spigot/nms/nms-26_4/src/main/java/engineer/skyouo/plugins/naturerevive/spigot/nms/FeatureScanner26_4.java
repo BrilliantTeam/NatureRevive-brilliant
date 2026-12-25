@@ -20,6 +20,7 @@ import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -209,7 +211,7 @@ final class FeatureScanner26_4 implements IFeatureScanner {
         ProtoChunk chunk = new ProtoChunk(new ChunkPos(chunkX, chunkZ), UpgradeData.EMPTY, level,
                 level.palettedContainerFactory(), null);
         level.getChunkSource().getGenerator().createStructures(level.registryAccess(), structureState,
-                level.structureManager(), chunk, level.getServer().getStructureTemplateManager(), level.dimension());
+                level.structureManager(), chunk, level.getServer().getStructureTemplateManager(), level.dimension()).join();
 
         for (Map.Entry<Structure, StructureStart> entry : chunk.getAllStarts().entrySet()) {
             Integer index = structureIndex.get(entry.getKey());
@@ -234,15 +236,11 @@ final class FeatureScanner26_4 implements IFeatureScanner {
         for (Structure structure : live.getAllReferences().keySet()) found |= structureBit(structure);
 
         if (!biomeIndex.isEmpty()) {
-            int quartX = QuartPos.fromSection(chunkX);
-            int quartZ = QuartPos.fromSection(chunkZ);
-            for (int dx = 0; dx < 4; dx += 2) {
-                for (int dz = 0; dz < 4; dz += 2) {
-                    for (int quartY = minQuartY; quartY <= maxQuartY; quartY += 4) {
-                        Integer index = biomeIndex.get(live.getBiome(QuartPos.toBlock(quartX + dx), QuartPos.toBlock(quartY), QuartPos.toBlock(quartZ + dz)).value());
-                        if (index != null) found |= 1L << index;
-                    }
-                }
+            Set<Holder<Biome>> stored = new HashSet<>();
+            for (LevelChunkSection section : live.getSections()) section.getBiomes().getAll(stored::add);
+            for (Holder<Biome> biome : stored) {
+                Integer index = biomeIndex.get(biome.value());
+                if (index != null) found |= 1L << index;
             }
         }
 

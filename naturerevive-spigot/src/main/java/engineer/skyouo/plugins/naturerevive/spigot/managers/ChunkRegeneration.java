@@ -39,11 +39,34 @@ public class ChunkRegeneration {
     private static final int MAX_GENERATED_CACHE_PER_WORLD = 65_536;
     private static final Map<String, Set<Long>> generatedChunkCache = new ConcurrentHashMap<>();
 
+    private static final Map<String, Integer> heldTickets = new ConcurrentHashMap<>();
+
+    public static void holdTicket(World world, int chunkX, int chunkZ) {
+        heldTickets.compute(world.getName() + ":" + chunkX + ":" + chunkZ, (key, count) -> {
+            if (count != null) return count + 1;
+            world.addPluginChunkTicket(chunkX, chunkZ, instance);
+            return 1;
+        });
+    }
+
+    public static void dropTicket(World world, int chunkX, int chunkZ) {
+        heldTickets.computeIfPresent(world.getName() + ":" + chunkX + ":" + chunkZ, (key, count) -> {
+            if (count > 1) return count - 1;
+            world.removePluginChunkTicket(chunkX, chunkZ, instance);
+            return null;
+        });
+    }
+
+    private static void releaseTicket(World world, int chunkX, int chunkZ) {
+        if (!heldTickets.containsKey(world.getName() + ":" + chunkX + ":" + chunkZ))
+            world.removePluginChunkTicket(chunkX, chunkZ, instance);
+    }
+
     private static boolean isChunkGeneratedCached(Set<Long> known, World world, int chunkX, int chunkZ) {
         long key = Chunk.getChunkKey(chunkX, chunkZ);
 
         if (known.contains(key)) return true;
-        if (!world.isChunkGenerated(chunkX, chunkZ)) return false;
+        if (!nmsWrapper.isChunkGenerated(world, chunkX, chunkZ)) return false;
 
         if (known.size() >= MAX_GENERATED_CACHE_PER_WORLD) known.clear();
         known.add(key);
@@ -99,7 +122,7 @@ public class ChunkRegeneration {
         ScheduleUtil.GLOBAL.runTask(instance, () -> {
             for (int x = -radius; x < (radius + 1); x++) {
                 for (int z = -radius; z < (radius + 1); z++) {
-                    world.removePluginChunkTicket(chunkX + x, chunkZ + z, instance);
+                    releaseTicket(world, chunkX + x, chunkZ + z);
                 }
             }
         });
@@ -157,7 +180,7 @@ public class ChunkRegeneration {
                         if (readonlyConfig.ignoredBiomes.contains(biome.getKey().getKey())) {
                             for (x = -radius; x < (radius + 1); x++) {
                                 for (z = -radius; z < (radius + 1); z++) {
-                                    chunk.getWorld().removePluginChunkTicket(chunk.getX() + x, chunk.getZ() + z, instance);
+                                    releaseTicket(chunk.getWorld(), chunk.getX() + x, chunk.getZ() + z);
                                 }
                             }
 
@@ -214,7 +237,7 @@ public class ChunkRegeneration {
     private static void regenerateAfterWork(Chunk chunk, ChunkSnapshot oldChunkSnapshot, List<ILandPluginIntegration> integrations, List<NbtWithPos> nbtWithPos, boolean bypassClaimCheck) {
         for (int x = -radius; x < (radius + 1); x++) {
             for (int z = -radius; z < (radius + 1); z++) {
-                chunk.getWorld().removePluginChunkTicket(chunk.getX() + x, chunk.getZ() + z, instance);
+                releaseTicket(chunk.getWorld(), chunk.getX() + x, chunk.getZ() + z);
             }
         }
 

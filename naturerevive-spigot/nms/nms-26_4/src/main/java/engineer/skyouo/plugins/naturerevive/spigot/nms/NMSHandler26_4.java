@@ -4,12 +4,15 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import engineer.skyouo.plugins.naturerevive.common.IFeatureScanner;
 import engineer.skyouo.plugins.naturerevive.common.INMSWrapper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.TagValueInput;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -23,6 +26,7 @@ import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 public class NMSHandler26_4 implements INMSWrapper {
     @Override
@@ -91,6 +95,26 @@ public class NMSHandler26_4 implements INMSWrapper {
     @Override
     public Material[] getOreBlocks() {
         return oreBlocks;
+    }
+
+    @Override
+    public boolean isChunkGenerated(World world, int chunkX, int chunkZ) {
+        return ((CraftWorld) world).getHandle().getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.EMPTY, true)
+                .getHighestGeneratedStatus().isOrAfter(ChunkStatus.FULL);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> isSavedAsFull(World world, int chunkX, int chunkZ) {
+        return ((CraftWorld) world).getHandle().getChunkSource().chunkMap.read(new ChunkPos(chunkX, chunkZ))
+                .thenApply(data -> data.filter(NMSHandler26_4::isFull).isPresent());
+    }
+
+    private static boolean isFull(CompoundTag chunk) {
+        String status = chunk.getCompoundOrEmpty("retrogen").getString("target_status")
+                .or(() -> chunk.getString("status"))
+                .or(() -> chunk.getString("Status"))
+                .orElse("");
+        return status.equals("minecraft:full") || status.equals("full");
     }
 
     @Override

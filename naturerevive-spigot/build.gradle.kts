@@ -120,6 +120,7 @@ tasks {
     }
 
     processResources {
+        inputs.property("version", project.version)
         filteringCharset = Charsets.UTF_8.name()
         filesMatching("plugin.yml") {
             expand(project.properties)

@@ -388,7 +388,8 @@ public final class FeatureRegeneration {
                 }
             };
 
-            world.getChunkAtAsync(chunkX, chunkZ, false, true).whenComplete((chunk, ex) -> {
+            nmsWrapper.isSavedAsFull(world, chunkX, chunkZ)
+                    .thenCompose(full -> world.getChunkAtAsync(chunkX, chunkZ, full, true)).whenComplete((chunk, ex) -> {
                 if (ex != null || chunk == null) {
                     (ex != null ? unreadable : ungenerated).incrementAndGet();
                     finished.run();
@@ -556,18 +557,17 @@ public final class FeatureRegeneration {
             }
 
             LongSet loaded = new LongOpenHashSet();
-            LongSet ticketed = new LongOpenHashSet();
             CountDownLatch loading = new CountDownLatch(needed.size());
             for (long key : needed) {
                 int x = IFeatureScanner.x(key);
                 int z = IFeatureScanner.z(key);
-                world.getChunkAtAsync(x, z, false, true).whenComplete((chunk, ex) -> {
+                nmsWrapper.isSavedAsFull(world, x, z)
+                        .thenCompose(full -> world.getChunkAtAsync(x, z, full, true)).whenComplete((chunk, ex) -> {
                     try {
                         if (chunk != null) {
-                            boolean added = world.addPluginChunkTicket(x, z, instance);
+                            ChunkRegeneration.holdTicket(world, x, z);
                             synchronized (loaded) {
                                 loaded.add(key);
-                                if (added) ticketed.add(key);
                             }
                         }
                     } finally {
@@ -643,10 +643,10 @@ public final class FeatureRegeneration {
             } finally {
                 long[] tickets;
                 synchronized (loaded) {
-                    tickets = ticketed.toLongArray();
+                    tickets = loaded.toLongArray();
                 }
                 if (instance.isEnabled()) ScheduleUtil.GLOBAL.runTask(instance, () -> {
-                    for (long key : tickets) world.removePluginChunkTicket(IFeatureScanner.x(key), IFeatureScanner.z(key), instance);
+                    for (long key : tickets) ChunkRegeneration.dropTicket(world, IFeatureScanner.x(key), IFeatureScanner.z(key));
                 });
             }
         }

@@ -26,6 +26,7 @@ import net.minecraft.world.level.chunk.status.ChunkDependencies;
 import net.minecraft.world.level.chunk.status.ChunkPyramid;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkStep;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -202,7 +203,7 @@ final class InPlaceRegeneration26_4 {
                 ProtoChunk chunk = scratch.chunk(x, z);
 
                 generator.createStructures(level.registryAccess(), level.getChunkSource().getGeneratorState(),
-                        level.structureManager(), chunk, level.getServer().getStructureTemplateManager(), level.dimension());
+                        level.structureManager(), chunk, level.getServer().getStructureTemplateManager(), level.dimension()).join();
                 scratch.mergeCapturedStarts(chunk, x, z);
                 chunk.setPersistedStatus(ChunkStatus.STRUCTURE_STARTS);
             }
@@ -249,6 +250,9 @@ final class InPlaceRegeneration26_4 {
 
                 generator.buildTerrain(chunk, Blender.empty(), randomState, scratch.structures(region),
                         region, chunk.collectBiomesInPalette(new HashSet<>())).join();
+                Heightmap.primeHeightmaps(chunk, ChunkStatus.FINAL_HEIGHTMAPS);
+                Heightmap.copyHeightmap(chunk, Heightmap.Types.WORLD_SURFACE, Heightmap.Types.WORLD_SURFACE_WG);
+                Heightmap.copyHeightmap(chunk, Heightmap.Types.OCEAN_FLOOR, Heightmap.Types.OCEAN_FLOOR_WG);
                 chunk.setPersistedStatus(ChunkStatus.TERRAIN);
             }
         }
