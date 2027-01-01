@@ -3,7 +3,6 @@ package engineer.skyouo.plugins.naturerevive.spigot.tasks;
 import engineer.skyouo.plugins.naturerevive.spigot.NatureReviveComponentLogger;
 import engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin;
 import engineer.skyouo.plugins.naturerevive.spigot.tasks.block.BlockLoggingTask;
-import engineer.skyouo.plugins.naturerevive.spigot.tasks.block.BlockPutTask;
 import engineer.skyouo.plugins.naturerevive.spigot.tasks.data.DatabaseSaveTask;
 import engineer.skyouo.plugins.naturerevive.spigot.tasks.data.ElytraResetTask;
 import engineer.skyouo.plugins.naturerevive.spigot.tasks.regen.RegenDelayedFlagChunkTask;
@@ -68,6 +67,6 @@ public class TaskManager {
 
     private List<Task> getDefaultTasks() {
         return List.of(new RegenDelayedFlagChunkTask(), new RegenQueueCheckTask(), new RegenTask(),
-                new DatabaseSaveTask(), new ElytraResetTask(), new BlockLoggingTask(), new BlockPutTask());
+                new DatabaseSaveTask(), new ElytraResetTask(), new BlockLoggingTask());
     }
 }

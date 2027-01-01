@@ -2,18 +2,16 @@ package engineer.skyouo.plugins.naturerevive.spigot.managers.features;
 
 import engineer.skyouo.plugins.naturerevive.spigot.managers.ChunkRegeneration;
 import engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin;
-import engineer.skyouo.plugins.naturerevive.spigot.structs.NbtWithPos;
 import org.bukkit.*;
 import org.bukkit.block.data.BlockData;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import static engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin.nmsWrapper;
 
 public class StructureRegeneration {
-    public static void savingMovableStructure(Chunk chunk, ChunkSnapshot oldChunkSnapshot, List<NbtWithPos> tileEntities) {
+    public static void savingMovableStructure(Chunk chunk, ChunkSnapshot oldChunkSnapshot) {
         Map<Location, BlockData> perversedBlocks = new HashMap<>();
         for (int x = 0; x < 16; x++) {
             for (int y = nmsWrapper.getWorldMinHeight(chunk.getWorld()); y < chunk.getWorld().getMaxHeight(); y++) {
@@ -114,7 +112,7 @@ public class StructureRegeneration {
             }
         }
 
-        ChunkRegeneration.setBlocksSynchronous(perversedBlocks, tileEntities);
+        ChunkRegeneration.restoreBlocks(perversedBlocks);
     }
 
     private static boolean isNotInTheChunk(Chunk chunk, Location location) {

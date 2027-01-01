@@ -62,10 +62,6 @@ public class ReadonlyConfig {
 
     public int queuePerNTick;
 
-    public int blockPutPerTick;
-
-    public int blockPutActionPerNTick;
-
     public int checkChunkTTLTick;
 
     public int dataSaveTime;
@@ -157,8 +153,6 @@ public class ReadonlyConfig {
             {"queue-process-per-n-tick", "performance.regenerate-chunks-per-n-ticks"},
             {"check-chunk-ttl-per-n-tick", "performance.check-expires-chunks-every-n-ticks"},
             {"data-save-time-tick", "performance.save-per-n-ticks"},
-            {"block-put-per-tick", "performance.block-process-batch-size"},
-            {"block-put-action-per-n-tick", "performance.block-process-per-n-ticks"},
             {"block-explosion-queue-process-per-n-tick", "performance.flag-blocks-per-n-ticks"},
             {"block-explosion-queue-process-per-time", "performance.flag-n-blocks-per-time"},
             {"block-queue-process-per-n-tick", "performance.flag-blocks-per-n-ticks"},
@@ -311,16 +305,6 @@ public class ReadonlyConfig {
                 "每 n 個 tick 將待重生的區塊資料寫入資料庫。",
                 "Save pending chunk data to the database every n tick(s).");
 
-        changed |= def(c, "performance.block-process-batch-size", 1024,
-                "每次放置保留方塊（領地／建築物）時的批次數量，無特殊情況請保持預設值。",
-                "How many blocks to put per batch for the residences/structures reserving action.",
-                "Please leave it as it is unless your server has a lot of structures/residences in a single chunk.");
-
-        changed |= def(c, "performance.block-process-per-n-ticks", 10,
-                "每 n 個 tick 檢查一次是否有保留方塊等待放置；數值過大時，玩家可能看到終界折躍門等方塊短暫消失又出現。",
-                "Check the pending reserved-block queue every n tick(s). If set too high, players may see blocks such as",
-                "the end gateway briefly vanish and reappear.");
-
         changed |= def(c, "performance.flag-blocks-per-n-ticks", 10,
                 "每 n 個 tick 處理一次「事件影響到哪些區塊」的計算 (1 tick = 50ms)。",
                 "Process the chunk-flagging (which chunks were affected by events) function every n tick(s).");
@@ -348,29 +332,39 @@ public class ReadonlyConfig {
 
         changed |= def(c, "lands.residence-strict", false,
                 "重生含有 Residence 領地的區塊，但保留領地範圍內的方塊。",
+                "領地範圍外的方塊（包含未圈地的箱子與商店）仍會被重生；設為 false 則只要區塊內有領地就整個跳過。",
                 "演示影片: https://www.youtube.com/watch?v=OOm7FVhG7fk&list=PLiqb-2W5wSDFvBwnNJCtt_O-kIem40iDG&index=5",
                 "Regenerate chunks containing Residence claims, but keep the blocks inside the claims.",
+                "Anything outside the claims, including unclaimed chests and shops, is still regenerated. Set to false to skip every chunk that contains a claim.",
                 "Demo: https://www.youtube.com/watch?v=OOm7FVhG7fk&list=PLiqb-2W5wSDFvBwnNJCtt_O-kIem40iDG&index=5");
 
         changed |= def(c, "lands.griefprevention-strict", false,
                 "重生含有 GriefPrevention 領地的區塊，但保留領地範圍內的方塊。",
+                "領地範圍外的方塊（包含未圈地的箱子與商店）仍會被重生；設為 false 則只要區塊內有領地就整個跳過。",
                 "演示影片: https://www.youtube.com/watch?v=41RAkj97fJY&list=PLiqb-2W5wSDFvBwnNJCtt_O-kIem40iDG&index=7",
                 "Regenerate chunks containing GriefPrevention claims, but keep the blocks inside the claims.",
+                "Anything outside the claims, including unclaimed chests and shops, is still regenerated. Set to false to skip every chunk that contains a claim.",
                 "Demo: https://www.youtube.com/watch?v=41RAkj97fJY&list=PLiqb-2W5wSDFvBwnNJCtt_O-kIem40iDG&index=7");
 
         changed |= def(c, "lands.griefdefender-strict", false,
                 "重生含有 GriefDefender 領地的區塊，但保留領地範圍內的方塊。",
+                "領地範圍外的方塊（包含未圈地的箱子與商店）仍會被重生；設為 false 則只要區塊內有領地就整個跳過。",
                 "演示影片: https://www.youtube.com/watch?v=euKrueUrD_4&list=PLiqb-2W5wSDFvBwnNJCtt_O-kIem40iDG&index=9",
                 "Regenerate chunks containing GriefDefender claims, but keep the blocks inside the claims.",
+                "Anything outside the claims, including unclaimed chests and shops, is still regenerated. Set to false to skip every chunk that contains a claim.",
                 "Demo: https://www.youtube.com/watch?v=euKrueUrD_4&list=PLiqb-2W5wSDFvBwnNJCtt_O-kIem40iDG&index=9");
 
         changed |= def(c, "lands.towny-strict", false,
                 "重生含有 Towny 地皮的區塊，但保留地皮範圍內的方塊。",
-                "Regenerate chunks containing Towny town blocks, but keep the blocks inside the town blocks.");
+                "地皮範圍外的方塊（包含不在地皮內的箱子與商店）仍會被重生；設為 false 則只要區塊內有地皮就整個跳過。",
+                "Regenerate chunks containing Towny town blocks, but keep the blocks inside the town blocks.",
+                "Anything outside the town blocks, including chests and shops, is still regenerated. Set to false to skip every chunk that contains a town block.");
 
         changed |= def(c, "lands.worldguard-strict", false,
                 "重生含有 WorldGuard 領地的區塊，但保留領地範圍內的方塊。",
-                "Regenerate chunks containing WorldGuard regions, but keep the blocks inside the regions.");
+                "領地範圍外的方塊（包含未圈地的箱子與商店）仍會被重生；設為 false 則只要區塊內有領地就整個跳過。",
+                "Regenerate chunks containing WorldGuard regions, but keep the blocks inside the regions.",
+                "Anything outside the regions, including chests and shops, is still regenerated. Set to false to skip every chunk that contains a region.");
 
         changed |= def(c, "ore-obfuscation.enable", false,
                 "開啟礦物混淆，重生後會調換礦物位置，避免玩家記下座標後重複挖同一批礦。",
@@ -587,8 +581,6 @@ public class ReadonlyConfig {
         queuePerNTick = configuration.getInt("performance.regenerate-chunks-per-n-ticks", 200);
         checkChunkTTLTick = configuration.getInt("performance.check-expires-chunks-every-n-ticks", 200);
         dataSaveTime = configuration.getInt("performance.save-per-n-ticks", 1200);
-        blockPutPerTick = configuration.getInt("performance.block-process-batch-size", 1024);
-        blockPutActionPerNTick = configuration.getInt("performance.block-process-per-n-ticks", 10);
         blockProcessingTick = configuration.getInt("performance.flag-blocks-per-n-ticks", 10);
         blockProcessingAmountPerProcessing = configuration.getInt("performance.flag-n-blocks-per-time", 200);
         sqlProcessingCount = configuration.getInt("performance.sql-process-batch-size", 500);

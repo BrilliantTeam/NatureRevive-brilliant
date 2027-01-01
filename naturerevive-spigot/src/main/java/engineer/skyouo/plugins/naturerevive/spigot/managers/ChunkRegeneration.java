@@ -12,7 +12,6 @@ import engineer.skyouo.plugins.naturerevive.spigot.listeners.ObfuscateLootListen
 import engineer.skyouo.plugins.naturerevive.spigot.managers.features.ElytraRegeneration;
 import engineer.skyouo.plugins.naturerevive.spigot.managers.features.StructureRegeneration;
 import engineer.skyouo.plugins.naturerevive.spigot.structs.BlockDataChangeWithPos;
-import engineer.skyouo.plugins.naturerevive.spigot.structs.BlockStateWithPos;
 import engineer.skyouo.plugins.naturerevive.spigot.structs.BukkitPositionInfo;
 import engineer.skyouo.plugins.naturerevive.spigot.structs.NbtWithPos;
 import engineer.skyouo.plugins.naturerevive.spigot.util.ScheduleUtil;
@@ -27,6 +26,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin.*;
 
@@ -34,12 +34,27 @@ public class ChunkRegeneration {
     private static int radius = 2;
 
     private static final int MAX_LOGGING_QUEUE  = 50_000;
-    private static final int MAX_BLOCK_PUT_QUEUE = 10_000;
 
     private static final int MAX_GENERATED_CACHE_PER_WORLD = 65_536;
     private static final Map<String, Set<Long>> generatedChunkCache = new ConcurrentHashMap<>();
 
     private static final Map<String, Integer> heldTickets = new ConcurrentHashMap<>();
+
+    private static final Map<String, Predicate<Location>> pendingPreserved = new ConcurrentHashMap<>();
+    private static final ThreadLocal<Predicate<Location>> applyingPreserved = new ThreadLocal<>();
+
+    public static void beginApply(Chunk chunk) {
+        applyingPreserved.set(pendingPreserved.remove(chunk.getWorld().getName() + ":" + chunk.getX() + ":" + chunk.getZ()));
+    }
+
+    public static void endApply() {
+        applyingPreserved.remove();
+    }
+
+    public static boolean isDuplicateDrop(Location location) {
+        Predicate<Location> preserved = applyingPreserved.get();
+        return preserved != null && preserved.test(location);
+    }
 
     public static void holdTicket(World world, int chunkX, int chunkZ) {
         heldTickets.compute(world.getName() + ":" + chunkX + ":" + chunkZ, (key, count) -> {
@@ -96,6 +111,7 @@ public class ChunkRegeneration {
     }
 
     public static void retryLater(String worldName, int chunkX, int chunkZ) {
+        pendingPreserved.remove(worldName + ":" + chunkX + ":" + chunkZ);
         regenInFlight.remove(worldName + ":" + chunkX + ":" + chunkZ);
 
         if (databaseConfig == null) return;
@@ -218,6 +234,11 @@ public class ChunkRegeneration {
 
         ExecutableBlocksIntegration.clear(chunk, loc -> !bypassClaimCheck && integrations.stream().anyMatch(i -> i.isInLand(loc)));
 
+        if (!bypassClaimCheck && !integrations.isEmpty())
+            pendingPreserved.put(world.getName() + ":" + centerX + ":" + centerZ, loc ->
+                    loc.getBlockX() >> 4 == centerX && loc.getBlockZ() >> 4 == centerZ
+                            && integrations.stream().anyMatch(i -> i.isInLand(loc)));
+
         try {
             engine.regenerateChunk(instance, chunk, () -> {
                 regenerateAfterWork(chunk, oldChunkSnapshot, integrations, nbtWithPos, bypassClaimCheck);
@@ -242,11 +263,19 @@ public class ChunkRegeneration {
         }
 
         completeRegen(chunk.getWorld().getName(), chunk.getX(), chunk.getZ());
+        pendingPreserved.remove(chunk.getWorld().getName() + ":" + chunk.getX() + ":" + chunk.getZ());
 
         if (readonlyConfig.enableOreObfuscation)
             ObfuscateLootListener.randomizeChunkOre(chunk);
 
         ChunkSnapshot newChunkSnapshot = chunk.getChunkSnapshot();
+
+        StructureRegeneration.savingMovableStructure(chunk, oldChunkSnapshot);
+
+        if (!integrations.isEmpty() && !bypassClaimCheck)
+            landOldStateRevert(integrations, chunk, oldChunkSnapshot);
+
+        restoreTileEntities(chunk, oldChunkSnapshot, nbtWithPos);
 
         // We can offload it to other thread if not on folia
         if (!Util.isFolia()) {
@@ -258,21 +287,11 @@ public class ChunkRegeneration {
 
                 ElytraRegeneration.isEndShip(integrations, chunk, nw);
 
-                StructureRegeneration.savingMovableStructure(chunk, old, nbtWithPos);
-
-                if (!integrations.isEmpty() && !bypassClaimCheck)
-                    landOldStateRevert(integrations, chunk, old, nbtWithPos);
-
                 if (!IntegrationUtil.getLoggingIntegrations().isEmpty())
                     coreProtectAPILogging(chunk, old);
             });
         } else {
             ElytraRegeneration.isEndShip(integrations, chunk, newChunkSnapshot);
-
-            StructureRegeneration.savingMovableStructure(chunk, oldChunkSnapshot, nbtWithPos);
-
-            if (!integrations.isEmpty() && !bypassClaimCheck)
-                landOldStateRevert(integrations, chunk, oldChunkSnapshot, nbtWithPos);
 
             if (IntegrationUtil.hasValidLoggingIntegration())
                 coreProtectAPILogging(chunk, oldChunkSnapshot);
@@ -328,65 +347,43 @@ public class ChunkRegeneration {
         }
     }
 
-    private static void landOldStateRevert(List<ILandPluginIntegration> integration, Chunk chunk, ChunkSnapshot oldChunkSnapshot, List<NbtWithPos> tileEntities) {
-        if (blockStateWithPosQueue.size() > MAX_BLOCK_PUT_QUEUE) {
-            NatureReviveComponentLogger.warning("blockStateWithPosQueue 佇列過大 (%d)，跳過此區塊的領地還原 (%s %d %d)",
-                    blockStateWithPosQueue.size(), chunk.getWorld().getName(), chunk.getX(), chunk.getZ());
-            return;
-        }
+    private static void landOldStateRevert(List<ILandPluginIntegration> integration, Chunk chunk, ChunkSnapshot oldChunkSnapshot) {
+        if (integration.stream().noneMatch(i -> i.checkHasLand(chunk))) return;
+
         Map<Location, BlockData> preservedBlocks = new HashMap<>();
 
-        if (integration.stream().anyMatch(i -> i.checkHasLand(chunk))) {
-            for (int x = 0; x < 16; x++) {
-                for (int z = 0; z < 16; z++) {
-                    for (int y = nmsWrapper.getWorldMinHeight(chunk.getWorld()); y < chunk.getWorld().getMaxHeight(); y++) {
-                        Location targetLocation = new Location(chunk.getWorld(), (chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z);
-                        if (integration.stream().noneMatch(i -> i.isInLand(targetLocation)))
-                            continue;
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = nmsWrapper.getWorldMinHeight(chunk.getWorld()); y < chunk.getWorld().getMaxHeight(); y++) {
+                    BlockData block = oldChunkSnapshot.getBlockData(x, y, z);
+                    if (chunk.getBlock(x, y, z).getBlockData().equals(block)) continue;
 
-                        BlockData block = oldChunkSnapshot.getBlockData(x, y, z);
-                        if (!chunk.getBlock(x, y, z).getBlockData().equals(block)) {
-                            preservedBlocks.put(targetLocation, block);
-                        }
-                    }
+                    Location targetLocation = new Location(chunk.getWorld(), (chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z);
+                    if (integration.stream().anyMatch(i -> i.isInLand(targetLocation)))
+                        preservedBlocks.put(targetLocation, block);
                 }
             }
-
-            setBlocksSynchronous(preservedBlocks, tileEntities);
         }
+
+        restoreBlocks(preservedBlocks);
     }
 
-    public static void setBlocksSynchronous(Map<Location, BlockData> preservedBlocks, List<NbtWithPos> tileEntities) {
-        synchronized (blockStateWithPosQueue) {
-            int budget = MAX_BLOCK_PUT_QUEUE - blockStateWithPosQueue.size();
-            if (budget <= 0) {
-                NatureReviveComponentLogger.warning("blockStateWithPosQueue 佇列過大，略過 %d 個方塊還原項目", preservedBlocks.size());
-                return;
-            }
-            int added = 0;
-            for (Location location : preservedBlocks.keySet()) {
-                if (added >= budget) {
-                    NatureReviveComponentLogger.warning("blockStateWithPosQueue 預算耗盡，略過剩餘 %d 個方塊還原項目", preservedBlocks.size() - added);
-                    break;
-                }
-                boolean findTheNbt = isFindTheNbt(preservedBlocks, tileEntities, location);
-
-                if (!findTheNbt)
-                    blockStateWithPosQueue.add(new BlockStateWithPos(nmsWrapper.convertBlockDataToBlockState(preservedBlocks.get(location)), location));
-                added++;
-            }
-        }
+    public static void restoreBlocks(Map<Location, BlockData> preservedBlocks) {
+        preservedBlocks.forEach((location, block) -> location.getBlock().setBlockData(block, false));
     }
 
-    private static boolean isFindTheNbt(Map<Location, BlockData> preservedBlocks, List<NbtWithPos> tileEntities, Location location) {
-        boolean findTheNbt = false;
-        for (NbtWithPos nbtWithPos : tileEntities) {
-            if (nbtWithPos.getLocation().equals(location)) {
-                blockStateWithPosQueue.add(new BlockStateWithPos(nmsWrapper.convertBlockDataToBlockState(preservedBlocks.get(location)), location, nbtWithPos.getNbt()));
-                findTheNbt = true;
-                break;
+    private static void restoreTileEntities(Chunk chunk, ChunkSnapshot oldChunkSnapshot, List<NbtWithPos> tileEntities) {
+        for (NbtWithPos tileEntity : tileEntities) {
+            Location location = tileEntity.getLocation();
+            int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
+
+            if (!location.getBlock().getBlockData().equals(oldChunkSnapshot.getBlockData(x & 15, y, z & 15))) continue;
+
+            try {
+                nmsWrapper.loadTileEntity(chunk.getWorld(), x, y, z, tileEntity.getNbt());
+            } catch (RuntimeException e) {
+                e.printStackTrace();
             }
         }
-        return findTheNbt;
     }
 }

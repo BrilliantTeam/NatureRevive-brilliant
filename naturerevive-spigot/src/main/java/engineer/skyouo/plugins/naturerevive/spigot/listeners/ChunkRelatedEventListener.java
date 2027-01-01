@@ -19,6 +19,7 @@ import org.bukkit.event.block.*;
 //import org.bukkit.event.block.BlockCookEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.inventory.BrewEvent;
 import org.bukkit.event.inventory.FurnaceBurnEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -35,6 +36,13 @@ public class ChunkRelatedEventListener implements Listener {
 
     private static final long FLAG_THROTTLE_MS = 5000L;
     private static final Map<String, Long> lastFlaggedAt = new ConcurrentHashMap<>();
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onItemSpawnEvent(ItemSpawnEvent event) {
+        if (ChunkRegeneration.isDuplicateDrop(event.getLocation()))
+            event.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBlockBreakEvent(BlockBreakEvent event) {
         if (event.isCancelled())

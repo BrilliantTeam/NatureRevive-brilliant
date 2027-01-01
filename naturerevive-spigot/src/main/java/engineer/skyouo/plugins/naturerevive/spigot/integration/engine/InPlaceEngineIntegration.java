@@ -8,11 +8,14 @@ import org.bukkit.Chunk;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class InPlaceEngineIntegration implements IEngineIntegration {
@@ -135,6 +138,24 @@ public class InPlaceEngineIntegration implements IEngineIntegration {
 
     private static void applyPreparedChunk(World world, Chunk chunk, int chunkX, int chunkZ, Object prepared, boolean updateStructures,
                                            Runnable postTask, Runnable onFailure, int clearedNearbyEntities) {
+        List<Entity> entitiesBefore = Arrays.asList(chunk.getEntities());
+        ChunkRegeneration.beginApply(chunk);
+
+        try {
+            applyAndRestore(world, chunk, chunkX, chunkZ, prepared, updateStructures, postTask, onFailure, clearedNearbyEntities);
+
+            for (Entity entity : chunk.getEntities()) {
+                if (entity instanceof ExperienceOrb && !entitiesBefore.contains(entity)
+                        && ChunkRegeneration.isDuplicateDrop(entity.getLocation()))
+                    entity.remove();
+            }
+        } finally {
+            ChunkRegeneration.endApply();
+        }
+    }
+
+    private static void applyAndRestore(World world, Chunk chunk, int chunkX, int chunkZ, Object prepared, boolean updateStructures,
+                                        Runnable postTask, Runnable onFailure, int clearedNearbyEntities) {
         try {
             int clearedPersistentData = NatureRevivePlugin.readonlyConfig.inPlaceClearChunkPersistentData
                     ? clearChunkPersistentData(chunk) : 0;

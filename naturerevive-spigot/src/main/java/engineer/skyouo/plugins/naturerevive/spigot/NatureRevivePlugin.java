@@ -28,7 +28,6 @@ import engineer.skyouo.plugins.naturerevive.spigot.listeners.ChunkRelatedEventLi
 import engineer.skyouo.plugins.naturerevive.spigot.listeners.ObfuscateLootListener;
 import engineer.skyouo.plugins.naturerevive.spigot.stats.Metrics;
 import engineer.skyouo.plugins.naturerevive.spigot.structs.BlockDataChangeWithPos;
-import engineer.skyouo.plugins.naturerevive.spigot.structs.BlockStateWithPos;
 import engineer.skyouo.plugins.naturerevive.spigot.structs.BukkitPositionInfo;
 import engineer.skyouo.plugins.naturerevive.spigot.structs.SQLCommand;
 import engineer.skyouo.plugins.naturerevive.spigot.tasks.TaskManager;
@@ -70,7 +69,6 @@ public class NatureRevivePlugin extends JavaPlugin implements IAPIMain {
     public static Queue<BukkitPositionInfo> queue = null;
     public static final Set<String> regenInFlight = ConcurrentHashMap.newKeySet();
     public static Queue<Location> blockQueue = new Queue<>();
-    public static final Queue<BlockStateWithPos> blockStateWithPosQueue = new Queue<>();
     public static final Queue<BlockDataChangeWithPos> blockDataChangeWithPos = new Queue<>();
     public static final Queue<SQLCommand> sqlCommandQueue = new Queue<>();
 
@@ -228,7 +226,6 @@ public class NatureRevivePlugin extends JavaPlugin implements IAPIMain {
         }
 
         if (blockQueue != null)            blockQueue.clear();
-        if (blockStateWithPosQueue != null) blockStateWithPosQueue.clear();
         if (blockDataChangeWithPos != null) blockDataChangeWithPos.clear();
         if (sqlCommandQueue != null)        sqlCommandQueue.clear();
         regenInFlight.clear();
