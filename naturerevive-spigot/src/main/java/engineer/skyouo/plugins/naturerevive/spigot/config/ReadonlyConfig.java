@@ -5,6 +5,7 @@ import engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin;
 import engineer.skyouo.plugins.naturerevive.spigot.config.adapters.MySQLDatabaseAdapter;
 import engineer.skyouo.plugins.naturerevive.spigot.config.adapters.SQLiteDatabaseAdapter;
 import engineer.skyouo.plugins.naturerevive.spigot.config.adapters.YamlDatabaseAdapter;
+import org.bukkit.NamespacedKey;
 import org.simpleyaml.configuration.file.YamlFile;
 
 import java.io.File;
@@ -14,7 +15,6 @@ import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 public class ReadonlyConfig {
 
@@ -22,7 +22,7 @@ public class ReadonlyConfig {
 
     private YamlFile configuration;
 
-    public static final int CONFIG_VERSION = 21;
+    public static final int CONFIG_VERSION = 22;
 
     public boolean debug;
 
@@ -241,8 +241,10 @@ public class ReadonlyConfig {
         changed |= def(c, "regeneration.regenerate-at", "00:00:00-23:59:59",
                 "限定進行重生的時間區間，區塊僅會在此時段內重生（通常設定為半夜）。",
                 "格式為 24 小時制，0 不可省略，支援 HH:mm-HH:mm 或 HH:mm:ss-HH:mm:ss，設為 -1 可停用限制。",
+                "可以跨越午夜，例如 23:00-05:00 表示晚上 11 點到隔天清晨 5 點。",
                 "Limit chunk regeneration to this time window (usually midnight) to avoid performance spikes.",
-                "Format: HH:mm-HH:mm or HH:mm:ss-HH:mm:ss. Set to -1 to disable the restriction.");
+                "Format: HH:mm-HH:mm or HH:mm:ss-HH:mm:ss. Set to -1 to disable the restriction.",
+                "The window may cross midnight, e.g. 23:00-05:00.");
 
         changed |= def(c, "regeneration.offset-max-duration", "0d",
                 "重生時隨機額外增加的時長上限，避免玩家掐準重生時間搜刮物資，格式同 regenerate-after。",
@@ -281,7 +283,7 @@ public class ReadonlyConfig {
                 "The maximum online player count allowed to regenerate; regeneration is paused above this value.");
 
         changed |= def(c, "regeneration.check-chunk-radius", 2,
-                "strategy 為 average 時，檢查玩家周圍幾格範圍的區塊。",
+                "strategy 為 average 時，檢查玩家周圍幾格範圍的區塊（含玩家所在的那一格，因此 2 代表 3x3；設為 1 則不會檢查任何區塊）。",
                 "Radius of chunks checked around each player when strategy is 'average'.",
                 "Formula: f(x) = (2x - 1) ^ 2 - 1 ((2x - 1) ^ 2 is the area, minus the chunk the player stands in.)");
 
@@ -327,8 +329,8 @@ public class ReadonlyConfig {
                 "A world present in both lists is still skipped.");
 
         changed |= def(c, "biome-list.blacklist", Arrays.asList("naturerevive"),
-                "此列表內的生態域不會被重生。",
-                "Biomes in this list are skipped by the regeneration system.");
+                "此列表內的生態域不會被重生，可填 savanna 或 minecraft:savanna。",
+                "Biomes in this list are skipped by the regeneration system. Both savanna and minecraft:savanna are accepted.");
 
         changed |= def(c, "lands.residence-strict", false,
                 "重生含有 Residence 領地的區塊，但保留領地範圍內的方塊。",
@@ -372,21 +374,25 @@ public class ReadonlyConfig {
                 "remembering their coordinates (or by knowing the world seed).");
 
         changed |= def(c, "ore-obfuscation.safer", true,
-                "限制混淆僅在主世界 y < 40 進行，且被替換的方塊僅限石頭／深板岩（主世界）或地獄石（地獄）。",
-                "當混淆後的礦物出現在奇怪的位置（懸空、水面上）時再開啟；開啟後 y > 40 的區域不會生成任何礦物。",
-                "Restrict obfuscation to y < 40 in the overworld and only replace stone/deepslate (overworld)",
-                "or netherrack (nether). Enable this only if obfuscated ores appear in odd places;",
-                "while enabled, no ores are generated above y = 40.");
+                "開啟時，主世界只混淆 y = 40 以下的礦物，且只與石頭／深板岩（主世界）或地獄石（地獄）交換位置；y = 40 以上的礦物維持原位。",
+                "關閉時，主世界會混淆到地表，並可與其他完整方塊交換位置，礦物可能出現在泥土、建築等奇怪的地方。",
+                "When enabled, only overworld ores at or below y = 40 are shuffled, and ores only swap places with stone/deepslate",
+                "(overworld) or netherrack (nether). Overworld ores above y = 40 stay where they are.",
+                "When disabled, overworld ores are shuffled up to the surface and may swap with any other full block,",
+                "so they can appear in odd places such as dirt or structures.");
 
         changed |= def(c, "loot-chest.adaptive-replacement", false,
-                "偵測到戰利品箱時僅更新其種子碼，而不進行物品填充。",
-                "當您遇到每次打開寶藏箱都會重新生成物品的情況時，請開啟此設定。",
-                "When a loot chest is detected, only refresh its loot seed instead of filling the items.",
-                "Turn this on if loot chests get refilled unexpectedly.");
+                "玩家首次開啟戰利品箱（箱子、陷阱箱）時，由誰生成戰利品。兩種設定都會隨機生成，可避免外掛用世界種子預測箱子內容。",
+                "false：由插件直接填入戰利品。",
+                "true：插件只更換戰利品的種子碼，由遊戲原版生成戰利品。若寶藏箱每次打開都會重新生成物品，請改用此設定。",
+                "Who generates the loot when a player first opens a loot chest (chest or trapped chest).",
+                "Both modes randomise the loot, so it cannot be predicted from the world seed.",
+                "false: the plugin fills in the loot itself.",
+                "true: the plugin only changes the loot seed and vanilla generates the loot. Use this if loot chests get refilled unexpectedly.");
 
         changed |= def(c, "elytra.max-per-day", 10,
-                "每日可重生的鞘翅數量上限，於本地時間 00:00 重置。",
-                "Maximum number of elytras regenerated per day, reset at 00:00 local time.");
+                "每日可重生的鞘翅數量上限，於本地時間 00:00 重置；伺服器重啟也會重新計算。",
+                "Maximum number of elytras regenerated per day, reset at 00:00 local time and whenever the server restarts.");
 
         changed |= def(c, "elytra.exceed-limit-offset-duration", "1d",
                 "當鞘翅重生數量超過上限時，額外延後的時間，格式同 regeneration.regenerate-after。",
@@ -402,16 +408,16 @@ public class ReadonlyConfig {
                 "Whether to clear this chunk's persistent data container.");
 
         changed |= def(c, "inplace.clear-entities", false,
-                "是否先移除該區塊中的所有實體與掉落物，然後再生實體。",
-                "Whether to remove all entities and dropped items in this chunk before regenerating entities.");
+                "是否先移除該區塊中的所有實體與掉落物，然後再生實體。需開啟 regenerate-entities 才有作用。",
+                "Whether to remove all entities and dropped items in this chunk before regenerating entities. Requires regenerate-entities.");
 
         changed |= def(c, "inplace.clear-nearby-entities", false,
-                "是否再生時也清理附近 3×3 範圍內的一般實體。",
-                "Whether to also clear non-item entities in the surrounding 3x3 chunk area during regeneration.");
+                "是否再生時也清理附近 3×3 範圍內的一般實體。需開啟 regenerate-entities 才有作用。",
+                "Whether to also clear non-item entities in the surrounding 3x3 chunk area during regeneration. Requires regenerate-entities.");
 
         changed |= def(c, "inplace.clear-nearby-dropped-items", false,
-                "是否再生時也清理附近 3×3 範圍內的掉落物。",
-                "Whether to also clear dropped items in the surrounding 3x3 chunk area during regeneration.");
+                "是否再生時也清理附近 3×3 範圍內的掉落物。需開啟 regenerate-entities 才有作用。",
+                "Whether to also clear dropped items in the surrounding 3x3 chunk area during regeneration. Requires regenerate-entities.");
 
         changed |= def(c, "feature-regeneration.biomes", List.of("minecraft:dappled_forest"),
                 "/nr regenfeatures 要補上的生態域。掃描時會找出「照目前版本的生成規則應該有這些生態域、存檔裡卻沒有」的區塊。",
@@ -653,17 +659,16 @@ public class ReadonlyConfig {
         }
     }
 
-    public long parseDuration(String duration) {
-        String target =
-                Pattern.compile("\\d+d\\s").matcher(duration).find() ?
-                        ("P" + duration.substring(0, duration.indexOf(" ")) + "T" + duration.substring(duration.indexOf(" "))) :
-                        Pattern.compile("\\d+d").matcher(duration).find() ?
-                                ("P" + duration) :
-                                ("PT" + duration);
+    public static long parseDuration(String duration) {
+        String target = duration.replace(" ", "").toUpperCase(Locale.ROOT);
+        int timeStart = target.indexOf('D') + 1;
+        String time = target.substring(timeStart);
 
-        target = target.replace(" ", "").toUpperCase(Locale.ROOT);
+        return Duration.parse("P" + target.substring(0, timeStart) + (time.isEmpty() ? "" : "T" + time)).toMillis();
+    }
 
-        return Duration.parse(target).toMillis();
+    public boolean isIgnoredBiome(NamespacedKey biome) {
+        return ignoredBiomes.contains(biome.getKey()) || ignoredBiomes.contains(biome.toString());
     }
 
     public DatabaseConfig determineDatabase() {
@@ -681,13 +686,18 @@ public class ReadonlyConfig {
     }
 
     public boolean isCurrentTimeAllowForRSC() {
+        return isWithinWindow(spawnTimer, LocalTime.now());
+    }
+
+    static boolean isWithinWindow(String spawnTimer, LocalTime currentTime) {
         if ("-1".equals(spawnTimer)) return true;
         String[] timeParts = spawnTimer.split("-");
         LocalTime timeRangeStart = LocalTime.parse(timeParts[0]);
         LocalTime timeRangeEnd = timeParts[1].length() == 5
                 ? LocalTime.parse(timeParts[1]).withSecond(59)
                 : LocalTime.parse(timeParts[1]);
-        LocalTime currentTime = LocalTime.now();
-        return !currentTime.isBefore(timeRangeStart) && !currentTime.isAfter(timeRangeEnd);
+        boolean afterStart = !currentTime.isBefore(timeRangeStart);
+        boolean beforeEnd = !currentTime.isAfter(timeRangeEnd);
+        return timeRangeStart.isAfter(timeRangeEnd) ? afterStart || beforeEnd : afterStart && beforeEnd;
     }
 }

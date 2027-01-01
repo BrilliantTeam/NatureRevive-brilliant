@@ -1,12 +1,9 @@
 package engineer.skyouo.plugins.naturerevive.spigot.listeners;
 
-import com.google.common.collect.Lists;
 import engineer.skyouo.plugins.naturerevive.spigot.NatureReviveComponentLogger;
 import engineer.skyouo.plugins.naturerevive.spigot.NatureRevivePlugin;
 import engineer.skyouo.plugins.naturerevive.spigot.constants.OreBlocksCompat;
 import engineer.skyouo.plugins.naturerevive.spigot.events.LootChestRegenEvent;
-import it.unimi.dsi.fastutil.objects.ObjectDoubleImmutablePair;
-import it.unimi.dsi.fastutil.objects.ObjectDoublePair;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -46,9 +43,10 @@ public class ObfuscateLootListener implements Listener {
                 NatureReviveComponentLogger.debug("Lootable Chest re-seeded as %s.", TextColor.fromHexString("#AAAAAA"),
                         craftChest.getLootTable());
 
-                craftChest.setSeed(secureRandom.nextLong());
-
-                if (!NatureRevivePlugin.readonlyConfig.adaptiveLootChestReplacement) {
+                if (NatureRevivePlugin.readonlyConfig.adaptiveLootChestReplacement) {
+                    craftChest.setSeed(secureRandom.nextLong());
+                    craftChest.update();
+                } else {
                     craftChest.getBlockInventory().clear();
 
                     craftChest.getLootTable().fillInventory(craftChest.getBlockInventory(), secureRandom,
@@ -83,40 +81,22 @@ public class ObfuscateLootListener implements Listener {
     public static void randomizeChunkOre(Chunk chunk) {
         if (chunk.getWorld().getEnvironment().equals(World.Environment.THE_END)) return; // Does not need since no ore
         Location location = new Location(chunk.getWorld(), chunk.getX() << 4, 256, chunk.getZ() << 4);
-        List<ObjectDoublePair<Location>> pairList = new ArrayList<>();
+        List<Location> pairList = new ArrayList<>();
         List<Block> oreList = new ArrayList<>();
 
-        if (chunk.getWorld().getEnvironment().equals(World.Environment.NETHER)) {
-            int surface = findSurface(location);
-            if (surface < 140) surface = 140;
+        int surface;
+        if (chunk.getWorld().getEnvironment().equals(World.Environment.NETHER))
+            surface = chunk.getWorld().getMaxHeight() - 1;
+        else
+            surface = NatureRevivePlugin.readonlyConfig.saferOreObfuscation ? 40 : findSurface(location);
 
-            for (int x = 0; x < 16; x++) {
-                for (int y = nmsWrapper.getWorldMinHeight(chunk.getWorld()) + 1; y <= surface; y++) {
-                    for (int z = 0; z < 16; z++) {
-                        Block block = chunk.getBlock(x, y, z);
-                        if (OreBlocksCompat.contains(block.getType())) {
-                            oreList.add(block);
-                        }
-                    }
-                }
-
-                for (int y = chunk.getWorld().getMaxHeight() - 1; y >= surface; y--) {
-                    calculateExpectation(chunk, pairList, oreList, x, y);
-                }
-            }
-        } else {
-            int surface = findSurface(location);
-            if (NatureRevivePlugin.readonlyConfig.saferOreObfuscation) surface = 40;
-
-            for (int x = 0; x < 16; x++) {
-                for (int y = nmsWrapper.getWorldMinHeight(chunk.getWorld()); y <= surface; y++) {
-                    calculateExpectation(chunk, pairList, oreList, x, y);
-                }
+        for (int x = 0; x < 16; x++) {
+            for (int y = nmsWrapper.getWorldMinHeight(chunk.getWorld()); y <= surface; y++) {
+                calculateExpectation(chunk, pairList, oreList, x, y);
             }
         }
 
-        pairList.sort(Comparator.comparingDouble(ObjectDoublePair::secondDouble));
-        Lists.reverse(pairList);
+        Collections.shuffle(pairList, secureRandom);
 
         for (int i = 0; i < oreList.size(); i++) {
             if ((i + 1) > pairList.size()) {
@@ -128,7 +108,7 @@ public class ObfuscateLootListener implements Listener {
                 break;
             }
 
-            Location loc = pairList.get(i).first();
+            Location loc = pairList.get(i);
 
             Block ore = oreList.get(i);
             Block replaced = chunk.getWorld().getBlockAt(loc);
@@ -153,13 +133,15 @@ public class ObfuscateLootListener implements Listener {
         pairList.clear();
     }
 
-    private static void calculateExpectation(Chunk chunk, List<ObjectDoublePair<Location>> pairList, List<Block> oreList, int x, int y) {
+    private static void calculateExpectation(Chunk chunk, List<Location> pairList, List<Block> oreList, int x, int y) {
         for (int z = 0; z < 16; z++) {
             Block block = chunk.getBlock(x, y, z);
-            if (block.getType().equals(Material.AIR) || block.getType().equals(Material.WATER) || block.getType().equals(Material.LAVA))
+            if (OreBlocksCompat.contains(block.getType())) {
+                oreList.add(block);
                 continue;
+            }
 
-            if (block.getType().equals(Material.BEDROCK) || block.getType().equals(Material.END_PORTAL))
+            if (!block.getType().isOccluding() || block.getType().equals(Material.BEDROCK))
                 continue;
 
             if (NatureRevivePlugin.readonlyConfig.saferOreObfuscation && (
@@ -174,43 +156,20 @@ public class ObfuscateLootListener implements Listener {
             ))
                 continue;
 
-            if (OreBlocksCompat.contains(block.getType()) && !oreList.contains(block)) {
-                oreList.add(block);
-            } else {
-                // double expectation = perlinNoise.noise((chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z);
+            if (getIfRelativeIs(block, Material.AIR)) continue;
 
-                if (getIfRelativeIs(block, Material.AIR)) continue;
-
-                pairList.add(
-                        new ObjectDoubleImmutablePair<>(
-                                new Location(chunk.getWorld(), (chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z),
-                                secureRandom.nextDouble() * 10
-                        )
-                );
-            }
+            pairList.add(block.getLocation());
         }
     }
 
-    // This method is not guaranteed to work in THE_END or THE_NETHER
     private static int findSurface(Location top) {
         Location result = top.clone();
 
-        if (!top.getWorld().getEnvironment().equals(World.Environment.NETHER)) {
-            int minHeight = nmsWrapper.getWorldMinHeight(top.getWorld());
+        int minHeight = nmsWrapper.getWorldMinHeight(top.getWorld());
 
-            while (!result.getBlock().getType().equals(Material.STONE) && !result.getBlock().getType().equals(OreBlocksCompat.getSpecialMaterial("DEEPSLATE")) &&
-                    result.getBlockY() > minHeight) {
-                result.add(0, -1, 0);
-            }
-        } else {
-            top.setY(80);
-
-            int maxHeight = top.getWorld().getMaxHeight();
-
-            while (!result.getBlock().getType().equals(Material.NETHERRACK) && !result.getBlock().getType().equals(Material.BEDROCK) &&
-                    result.getBlockY() < maxHeight) {
-                result.add(0, 1, 0);
-            }
+        while (!result.getBlock().getType().equals(Material.STONE) && !result.getBlock().getType().equals(OreBlocksCompat.getSpecialMaterial("DEEPSLATE")) &&
+                result.getBlockY() > minHeight) {
+            result.add(0, -1, 0);
         }
 
         return result.getBlockY();

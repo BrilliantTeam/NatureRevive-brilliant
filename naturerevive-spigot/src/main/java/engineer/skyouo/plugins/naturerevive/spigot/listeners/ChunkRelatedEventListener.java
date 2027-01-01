@@ -25,6 +25,8 @@ import org.bukkit.event.inventory.FurnaceBurnEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
@@ -68,51 +70,27 @@ public class ChunkRelatedEventListener implements Listener {
             return;
 
         Location thisPoint = event.getClickedBlock().getLocation();
-        int count = Math.abs(NatureRevivePlugin.readonlyConfig.suppressNearbyChunkCount);
-        for (int i = -count;
-             i < count + 1; i++) {
-            for (int j = -count; j < count + 1; j++) {
-                Location newLocation = new Location(thisPoint.getWorld(),
-                        thisPoint.getBlockX() + 16 * i,
-                        thisPoint.getBlockY(),
-                        thisPoint.getBlockZ() + 16 * j);
-                flagChunk(newLocation);
-                log(event, newLocation);
-            }
+        for (Location location : nearbyLocations(thisPoint)) {
+            flagChunk(location);
+            log(event, location);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBlockGrowEvent(BlockGrowEvent event) {
         Location thisPoint = event.getBlock().getLocation();
-        int count = Math.abs(NatureRevivePlugin.readonlyConfig.suppressNearbyChunkCount);
-        for (int i = -count;
-             i < count + 1; i++) {
-            for (int j = -count; j < count + 1; j++) {
-                Location newLocation = new Location(thisPoint.getWorld(),
-                        thisPoint.getBlockX() + 16 * i,
-                        thisPoint.getBlockY(),
-                        thisPoint.getBlockZ() + 16 * j);
-                flagChunk(newLocation);
-                log(event, newLocation);
-            }
+        for (Location location : nearbyLocations(thisPoint)) {
+            flagChunk(location);
+            log(event, location);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBlockRedstoneEvent(BlockRedstoneEvent event) {
         Location thisPoint = event.getBlock().getLocation();
-        int count = Math.abs(NatureRevivePlugin.readonlyConfig.suppressNearbyChunkCount);
-        for (int i = -count;
-             i < count + 1; i++) {
-            for (int j = -count; j < count + 1; j++) {
-                Location newLocation = new Location(thisPoint.getWorld(),
-                        thisPoint.getBlockX() + 16 * i,
-                        thisPoint.getBlockY(),
-                        thisPoint.getBlockZ() + 16 * j);
-                flagChunk(newLocation);
-                log(event, newLocation);
-            }
+        for (Location location : nearbyLocations(thisPoint)) {
+            flagChunk(location);
+            log(event, location);
         }
     }
 
@@ -203,6 +181,15 @@ public class ChunkRelatedEventListener implements Listener {
         }
     }
 
+    public static List<Location> nearbyLocations(Location center) {
+        int count = Math.abs(NatureRevivePlugin.readonlyConfig.suppressNearbyChunkCount);
+        List<Location> locations = new ArrayList<>();
+        for (int i = -count; i <= count; i++)
+            for (int j = -count; j <= count; j++)
+                locations.add(center.clone().add(16 * i, 0, 16 * j));
+        return locations;
+    }
+
     public static void flagChunk(Location location) {
         if (location == null || location.getWorld() == null)
             return;
@@ -224,7 +211,7 @@ public class ChunkRelatedEventListener implements Listener {
         if (NatureRevivePlugin.readonlyConfig.ignoredWorld.contains(location.getWorld().getName()))
             return;
 
-        if (NatureRevivePlugin.readonlyConfig.ignoredBiomes.contains(location.getBlock().getBiome().getKey().getKey()))
+        if (NatureRevivePlugin.readonlyConfig.isIgnoredBiome(location.getBlock().getBiome().getKey()))
             return;
 
         for (ILandPluginIntegration integration : IntegrationUtil.getLandIntegrations()) {

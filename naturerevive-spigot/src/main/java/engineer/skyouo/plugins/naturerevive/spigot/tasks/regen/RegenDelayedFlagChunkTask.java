@@ -19,9 +19,8 @@ public class RegenDelayedFlagChunkTask implements Task {
             Location location = blockQueue.pop();
 
             if (location != null && location.getWorld() != null) {
-                ScheduleUtil.REGION.runTask(plugin, location, () -> {
-                    ChunkRelatedEventListener.flagChunk(location);
-                });
+                for (Location nearby : ChunkRelatedEventListener.nearbyLocations(location))
+                    ScheduleUtil.REGION.runTask(plugin, nearby, () -> ChunkRelatedEventListener.flagChunk(nearby));
             }
         }
     }

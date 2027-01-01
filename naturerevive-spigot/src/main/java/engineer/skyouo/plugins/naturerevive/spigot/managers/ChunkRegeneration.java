@@ -193,7 +193,7 @@ public class ChunkRegeneration {
                     for (int y = nmsWrapper.getWorldMinHeight(chunk.getWorld()) + 1; y <= oldChunkSnapshot.getHighestBlockYAt(x, z); y++) {
                         Biome biome = oldChunkSnapshot.getBiome(x, y, z);
 
-                        if (readonlyConfig.ignoredBiomes.contains(biome.getKey().getKey())) {
+                        if (readonlyConfig.isIgnoredBiome(biome.getKey())) {
                             for (x = -radius; x < (radius + 1); x++) {
                                 for (z = -radius; z < (radius + 1); z++) {
                                     releaseTicket(chunk.getWorld(), chunk.getX() + x, chunk.getZ() + z);
@@ -244,6 +244,7 @@ public class ChunkRegeneration {
                 regenerateAfterWork(chunk, oldChunkSnapshot, integrations, nbtWithPos, bypassClaimCheck);
             });
         } catch (Exception ex) {
+            restorePreserved(chunk, oldChunkSnapshot, integrations, nbtWithPos, bypassClaimCheck);
             retryLater(chunk.getWorld().getName(), chunk.getX(), chunk.getZ());
 
             NatureReviveComponentLogger.warning(Lang.get("console.chunk-regen-error",
@@ -265,17 +266,17 @@ public class ChunkRegeneration {
         completeRegen(chunk.getWorld().getName(), chunk.getX(), chunk.getZ());
         pendingPreserved.remove(chunk.getWorld().getName() + ":" + chunk.getX() + ":" + chunk.getZ());
 
-        if (readonlyConfig.enableOreObfuscation)
-            ObfuscateLootListener.randomizeChunkOre(chunk);
+        if (readonlyConfig.enableOreObfuscation) {
+            try {
+                ObfuscateLootListener.randomizeChunkOre(chunk);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
 
         ChunkSnapshot newChunkSnapshot = chunk.getChunkSnapshot();
 
-        StructureRegeneration.savingMovableStructure(chunk, oldChunkSnapshot);
-
-        if (!integrations.isEmpty() && !bypassClaimCheck)
-            landOldStateRevert(integrations, chunk, oldChunkSnapshot);
-
-        restoreTileEntities(chunk, oldChunkSnapshot, nbtWithPos);
+        restorePreserved(chunk, oldChunkSnapshot, integrations, nbtWithPos, bypassClaimCheck);
 
         // We can offload it to other thread if not on folia
         if (!Util.isFolia()) {
@@ -298,6 +299,15 @@ public class ChunkRegeneration {
         }
 
         ScheduleUtil.GLOBAL.runTaskLater(instance, () -> Bukkit.getPluginManager().callEvent(new ChunkRegenEvent(chunk, LocalDateTime.now())), 4L);
+    }
+
+    private static void restorePreserved(Chunk chunk, ChunkSnapshot oldChunkSnapshot, List<ILandPluginIntegration> integrations, List<NbtWithPos> nbtWithPos, boolean bypassClaimCheck) {
+        StructureRegeneration.savingMovableStructure(chunk, oldChunkSnapshot);
+
+        if (!integrations.isEmpty() && !bypassClaimCheck)
+            landOldStateRevert(integrations, chunk, oldChunkSnapshot);
+
+        restoreTileEntities(chunk, oldChunkSnapshot, nbtWithPos);
     }
 
     private static void coreProtectAPILogging(Chunk chunk, ChunkSnapshot oldChunkSnapshot) {

@@ -75,8 +75,15 @@ tasks {
         jvmArgs("-ea")
     }
 
+    val configSelfCheck by registering(JavaExec::class) {
+        group = "verification"
+        mainClass.set("engineer.skyouo.plugins.naturerevive.spigot.config.ReadonlyConfigSelfCheck")
+        classpath = sourceSets["test"].runtimeClasspath
+        jvmArgs("-ea")
+    }
+
     check {
-        dependsOn(selfCheck)
+        dependsOn(selfCheck, configSelfCheck)
     }
 
     val copyReleaseJar by registering(Copy::class) {
